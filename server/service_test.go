@@ -29,6 +29,19 @@ func TestHTTPBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := newService(generate, limits{PerMinute: 10, PerDay: 10, Timeout: time.Second}).handler()
+	t.Run("four servings", func(t *testing.T) {
+		input := a04Request()
+		input.Servings = 4
+		rec := post(t.Context(), handler, jsonBytes(t, input))
+		var out response
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != 200 || len(out.Recipes) != 3 || out.Recipes[0].Servings != 4 ||
+			*out.Recipes[0].Needs[0].Amount != 4 || !strings.Contains(out.Recipes[0].Steps[2], "1200mL") {
+			t.Fatal("expected scaled soup recipe for four")
+		}
+	})
 	for _, tc := range []struct {
 		name  string
 		limit int

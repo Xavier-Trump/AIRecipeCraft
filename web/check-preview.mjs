@@ -51,6 +51,7 @@ assert(js.includes('https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c
   'Missing original archive link')
 
 const forbiddenContent = [
+  ['generation endpoint', /\/api\/v1\/recipes\/generate/],
   ['source map reference', /sourceMappingURL|sourceURL\s*=/i],
   ['Vite development client', /@vite\/client\b/i],
   ['old api.config.js reference', /api\.config(?:\.js)?\b/i],

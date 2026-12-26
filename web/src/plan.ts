@@ -6,8 +6,13 @@ import { defaultFilters, restoreFilters, type Filters } from './filters.ts'
 import { readCombinations, readInventory } from './inventory.ts'
 
 export { menus }
-export type Menu = typeof menus[number]
-export type Recipe = Menu['recipes'][number]
+type Sample = typeof menus[number]
+type SampleRecipe = Sample['recipes'][number]
+export type Recipe = Omit<SampleRecipe, 'needs' | 'alternative'> & {
+  needs: Ingredient[]
+  alternative?: Omit<SampleRecipe['alternative'], 'to'> & { to: Ingredient }
+}
+export type Menu = Omit<Sample, 'recipes' | 'stock'> & { recipes: Recipe[]; stock: Ingredient[] }
 export type Plan = Filters & {
   stock: Ingredient[]
   selected: string[]
@@ -31,7 +36,7 @@ export function toggle(ids: string[], id: string) {
 
 export function prepare(recipe: Recipe, swapped: boolean) {
   const { alternative, needs, id } = recipe
-  if (!swapped) return { ...recipe, variant: id, swapped }
+  if (!swapped || !alternative) return { ...recipe, variant: id, swapped: false }
   return {
     ...recipe, swapped, variant: alternative.id,
     name: alternative.name, alias: alternative.alias, steps: alternative.steps, time: alternative.time,
@@ -47,6 +52,14 @@ export function assess(recipe: Recipe, plan: Plan) {
 }
 
 export type Candidate = ReturnType<typeof assess>
+
+export function rank(dishes: Candidate[], order = 'default') {
+  const missing = (dish: Candidate) => dish.gaps.filter(gap => gap.status === 'buy').length
+  return dishes.toSorted((a, b) => {
+    if (order === 'time') return a.time - b.time
+    return missing(a) - missing(b) || a.gaps.length - b.gaps.length || (order === 'lack' ? 0 : a.time - b.time)
+  })
+}
 
 export function mealDetails(menu: Menu, plan: Plan) {
   const candidates = menu.recipes.map(recipe => assess(recipe, plan))
@@ -87,7 +100,8 @@ function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boo
     if (Array.isArray(stored)) plan[key] = ids.filter(id => stored.includes(id))
   }
   for (const recipe of menu.recipes) {
-    for (const id of [recipe.id, recipe.alternative.id]) {
+    for (const id of [recipe.id, recipe.alternative?.id]) {
+      if (!id) continue
       const review = saved.reviews?.[id]
       if (review && typeof review.note === 'string' && Number.isInteger(review.score)
         && review.score >= 0 && review.score <= 5) {

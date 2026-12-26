@@ -46,6 +46,7 @@ func fixtures(path string) (provider, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			dish = forServings(dish, input.Servings)
 			if dish.matches(input) {
 				matches = append(matches, dish)
 			}

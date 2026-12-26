@@ -8,6 +8,7 @@ import { MealPage, MealSummary } from './MealPage'
 import { reconcile, type Impact } from './shopping'
 import { assess, freshPlan, loadPreview, mealDetails, menus, quantity, storageKey, toggle, type Plan } from './plan'
 import { Button } from './ui/button'
+import { nextSession, type Batch, type Session } from './generation'
 import { defaultFilters } from './filters'
 
 const original = 'https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22'
@@ -28,13 +29,14 @@ function Header({ page, count }: { page: string; count: number }) {
     </nav>
     <div className="badges">
       <button type="button" aria-haspopup="dialog" onClick={() => about.current?.showModal()}>
-        静态预览 · 预置菜谱 <Icon name="info" size={14} />
+        {import.meta.env.DEV ? '本地体验 · 固定菜谱' : '静态预览 · 预置菜谱'} <Icon name="info" size={14} />
       </button>
       <a href={original} target="_blank" rel="noreferrer" aria-label="查看 2026 年 3 月原版">原版 <Icon name="link" size={13} /></a>
     </div>
     <dialog className="editor" ref={about} aria-labelledby="about-title">
-      <h2 id="about-title">AIRecipeCraft V2 静态预览</h2>
+      <h2 id="about-title">AIRecipeCraft V2 {import.meta.env.DEV ? '本地体验' : '静态预览'}</h2>
       <p className="mt-3">两组菜单共 6 道预置菜谱。你可以调整冰箱库存、试用食材替代，再导出整餐购物清单。</p>
+      {import.meta.env.DEV && <p className="mt-3">本地生成从 9 道演示菜中匹配，换一批可能得到相同结果。生成菜单、选菜和评价仅在本页有效，刷新后回到示例。</p>}
       <p className="muted my-4">营养数据仅供演示。预览记录保存在当前浏览器，所有计算在本机完成。</p>
       <div className="between flex-wrap">
         <a className="link" href={original} target="_blank" rel="noreferrer">查看 2026 年 3 月原版 ↗</a>
@@ -130,9 +132,14 @@ function App() {
   const [saveFailed, setSaveFailed] = useState(false)
   const [prompt, setPrompt] = useState<Confirmation>()
   useEffect(() => setPrompt(undefined), [page])
-  const menu = menus.find(group => group.recipes.some(recipe => recipe.id === page))
-    ?? menus.find(group => group.id === preview.active)!
-  const plan = preview.plans[menu.id]
+  const [sessions, setSessions] = useState<Record<string, Session>>({})
+  const [resetVersion, setResetVersion] = useState(0)
+  const groups = [...menus, ...Object.values(sessions).map(session => session.menu)]
+  const menu = groups.find(group => group.recipes.some(recipe => recipe.id === page))
+    ?? groups.find(group => group.id === preview.active)!
+  const session = sessions[menu.id]
+  const planFor = (group: string) => sessions[group]?.plan ?? preview.plans[group]
+  const plan = planFor(menu.id)
   const recipe = menu.recipes.find(recipe => recipe.id === page)
   const { candidates, dishes, gaps } = mealDetails(menu, plan)
   useEffect(() => {
@@ -140,17 +147,21 @@ function App() {
   }, [menu.id, preview.active])
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(preview))
+      localStorage.setItem(storageKey, JSON.stringify({ ...preview, active: preview.active.replace(/^local-/, '') }))
       setSaveFailed(false)
     } catch {
       setSaveFailed(true)
     }
   }, [preview])
   function update(change: Partial<Plan>, group = menu.id) {
-    const next = { ...preview.plans[group], ...change }
-    const apply = () => setPreview(current => ({
-      ...current, plans: { ...current.plans, [group]: next },
-    }))
+    const next = { ...planFor(group), ...change }
+    const apply = () => {
+      if (sessions[group]) {
+        setSessions(current => ({ ...current, [group]: { ...current[group], plan: next } }))
+      } else {
+        setPreview(current => ({ ...current, plans: { ...current.plans, [group]: next } }))
+      }
+    }
     if (change.stock || change.selected || change.swapped) {
       const result = reconcile(plan.shopping, gaps, mealDetails(menu, next).gaps)
       next.shopping = result.shopping
@@ -163,13 +174,42 @@ function App() {
     }
     apply()
   }
+  const sample = menus.find(item => item.id === menu.id.replace(/^local-/, ''))!
+  const localId = 'local-' + sample.id
+  function switchMenu(active: string) {
+    setPreview(current => ({ ...current, active }))
+  }
+  function showBatch(batch: Batch) {
+    const previous = sessions[localId]
+    const next = nextSession(sample, previous, plan, batch)
+    const apply = () => {
+      setSessions(current => ({ ...current, [localId]: next }))
+      switchMenu(localId)
+    }
+    if (previous) {
+      const before = mealDetails(previous.menu, previous.plan)
+      const after = mealDetails(next.menu, next.plan)
+      const result = reconcile(previous.plan.shopping, before.gaps, after.gaps)
+      next.plan.shopping = result.shopping
+      if (result.impacts.length) {
+        setPrompt({ title: '重新计算购物清单？', action: '确认更新',
+          message: <Changes impacts={result.impacts} />, accept: apply })
+        return
+      }
+    }
+    apply()
+  }
   function openResetDialog() {
     setPrompt({
       title: '重置两组示例？', action: '确认重置',
       message: '两组示例将恢复初始库存和筛选条件，并清除本机预览中的选菜、替代、购物清单、常用组合、收藏和评价。重置后无法撤销。',
-      accept: () => setPreview({
-        version: 2, combinations: [], active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])),
-      }),
+      accept: () => {
+        setSessions({})
+        setResetVersion(value => value + 1)
+        setPreview({
+          version: 2, combinations: [], active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])),
+        })
+      },
     })
   }
   function clearShopping() {
@@ -180,11 +220,11 @@ function App() {
     })
   }
   function favorite(id: string, group = menu.id) {
-    update({ favorites: toggle(preview.plans[group].favorites, id) }, group)
+    update({ favorites: toggle(planFor(group).favorites, id) }, group)
   }
   const pick = (id: string) => update({ selected: toggle(plan.selected, id) })
-  const favorites = menus.flatMap(group => group.recipes
-    .filter(item => preview.plans[group.id].favorites.includes(item.id))
+  const favorites = groups.flatMap(group => group.recipes
+    .filter(item => planFor(group.id).favorites.includes(item.id))
     .map(item => ({ group, item })))
 
   return <div className="shell" onClick={follow}>
@@ -196,7 +236,7 @@ function App() {
       : page === 'heart' ? <main className="saved">
         <h1>我的收藏</h1>
         {favorites.length ? <div className="recipes">{favorites.map(({ group, item }) => {
-          const stored = preview.plans[group.id]
+          const stored = planFor(group.id)
           return <RecipeCard key={item.id} plan={stored} dish={assess(item, stored)}
             favorite={() => favorite(item.id, group.id)} />
         })}</div> : <div className="empty panel"><h2>还没有收藏的菜谱</h2><a className="link" href="#ideas">去看看推荐 →</a></div>}
@@ -204,9 +244,15 @@ function App() {
         <Pantry menu={menu} plan={plan} candidates={candidates} update={update}
           combinations={preview.combinations}
           saveCombinations={combinations => setPreview(current => ({ ...current, combinations }))}
-          switchMenu={active => setPreview({ ...preview, active })} reset={openResetDialog} />
+          switchMenu={switchMenu} reset={openResetDialog} />
         <div className="results">
-          <Recommendations menu={menu} plan={plan} candidates={candidates} update={update} favorite={favorite} pick={pick} />
+          <Recommendations key={menu.id + page + resetVersion} menu={menu} plan={plan}
+            candidates={session ? candidates.slice(0, session.batch.recipes.length) : candidates}
+            generation={import.meta.env.DEV ? {
+              plan, batch: session?.batch, previous: sessions[localId]?.batch, apply: showBatch,
+              resume: !session && sessions[localId] ? () => switchMenu(localId) : undefined,
+            } : undefined}
+            update={update} favorite={favorite} pick={pick} />
           <MealSummary dishes={dishes} gaps={gaps} remove={pick} menu={menu}
             onExample={selected => update({ selected, ...defaultFilters })} />
           {dishes.length > 0 && <div className="mobile-summary">

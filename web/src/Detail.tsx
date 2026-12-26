@@ -10,19 +10,21 @@ export function Detail({ recipe, selected, plan, update, back }: {
   recipe: Recipe; selected: Dish[]; plan: Plan; update: (changes: Partial<Plan>) => void; back: () => void
 }) {
   const swap = useRef<HTMLElement>(null)
-  const { id, alternative } = recipe
+  const { id } = recipe
   const dish = prepare(recipe, plan.swapped.includes(id))
   const picked = plan.selected.includes(id)
   const gaps = calculate(dish.needs, plan.stock)
-  const original = recipe.needs.find(item => item.name === alternative.from)!
-  const trial = [...selected.filter(item => item.id !== id), prepare(recipe, true)]
-  const forecast = calculate(trial.flatMap(item => item.needs), plan.stock)
+  const alternative = recipe.alternative
+  const original = alternative && recipe.needs.find(item => item.name === alternative.from)
+  const forecast = alternative && original
+    ? calculate([...selected.filter(item => item.id !== id), prepare(recipe, true)].flatMap(item => item.needs), plan.stock)
+    : null
   const scope = picked ? '本餐合计' : selected.length ? '加入本餐后' : '单做这道菜'
   const pick = () => update({ selected: toggle(plan.selected, id) })
   return <main className="detail-layout">
     <section className="overview panel">
       <div className="photo">
-        <Photo id={id} />{dish.swapped && <small>原菜示意图</small>}
+        <Photo id={id} />{dish.swapped && alternative && original ? <small>原菜示意图</small> : null}
         <Button size="icon" variant="outline" className="absolute top-4 left-4" aria-label="返回" onClick={back}>
           <Icon name="back" />
         </Button>
@@ -33,10 +35,10 @@ export function Detail({ recipe, selected, plan, update, back }: {
         <p className="meta">{dish.alias} · <Icon name="clock" size={15} />{dish.time} 分钟 · {dish.servings} 人份 · {dish.level}</p>
         <div className="between mt-5 mb-2">
           <h2>所需食材</h2>
-          <Button variant="ghost" size="sm" onClick={() => {
+          {alternative && original && <Button variant="ghost" size="sm" onClick={() => {
             swap.current?.focus({ preventScroll: true })
             swap.current?.scrollIntoView({ block: 'center' })
-          }}><Icon name="swap" size={15} />{dish.swapped ? '已采纳替代' : '查看替代方案'}</Button>
+          }}><Icon name="swap" size={15} />{dish.swapped ? '已采纳替代' : '查看替代方案'}</Button>}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {dish.needs.map(item => {
@@ -62,7 +64,7 @@ export function Detail({ recipe, selected, plan, update, back }: {
       <ol>{dish.steps.map((step, index) => <li key={index}><b>{index + 1}</b>{step}</li>)}</ol>
       <Notes key={dish.variant} name={dish.name} review={plan.reviews[dish.variant]}
         onSave={review => update({ reviews: { ...plan.reviews, [dish.variant]: review } })} />
-      <section className="swap" ref={swap} tabIndex={-1}>
+      {alternative && original && forecast && <section className="swap" ref={swap} tabIndex={-1}>
         <div className="between">
           <h3><Icon name="bulb" size={20} />智能替代方案</h3>
           <Button variant="outline" size="sm" className="text-pine rounded-lg border-green-600/60"
@@ -84,7 +86,7 @@ export function Detail({ recipe, selected, plan, update, back }: {
             {dish.swapped ? '已采纳' : '采纳后'} · {scope}，{summary(forecast)}
           </p>
         </div>
-      </section>
+      </section>}
     </div>
   </main>
 }

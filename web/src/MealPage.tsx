@@ -25,7 +25,7 @@ export function MealSummary({ dishes, gaps, remove, menu, onExample }: MealProps
         </button>)}
       </div>
       <div aria-live="polite"><Tag gaps={gaps} /></div>
-    </> : <>
+    </> : menu.source === 'fixture' ? <p className="muted mt-1.5">点「＋」把喜欢的菜加入本餐，自动合并购物清单。</p> : <>
       <p className="muted mt-1.5">点「＋」选菜，或试选两道菜看看库存够不够。</p>
       <Button className="self-start mt-3" variant="secondary" size="sm"
         onClick={() => onExample(example.map(dish => dish.id))}>
@@ -174,7 +174,7 @@ export function MealPage({ dishes, gaps, remove, ...shopping }: MealProps & Shop
         {dishes.map(dish => <div className="meal-row" key={dish.id}>
           <a href={'#' + dish.id} className="flex items-center gap-3 flex-1 min-w-0">
             <Photo id={dish.id} />
-            <div><strong>{dish.name}</strong>
+            <div><strong>{dish.name}{dish.id.includes(':') && ' · ' + dish.servings + ' 人份'}</strong>
               <p className="muted">{dish.needs.slice(0, 2).map(row => row.name + ' ' + quantity(row)).join('、')}</p>
             </div>
           </a>

@@ -3,11 +3,12 @@ import { Button } from './ui/button'
 import { Icon } from './Icon'
 import { InventoryManager, type LibraryProps } from './Combinations'
 import { StockEditor } from './StockEditor'
+import { Generate, type GenerationProps } from './Generate'
 import { RecipeSort } from './RecipeSort'
 import { defaultFilters, matchesFilters, cuisines, flavors, levels, restoreFilters, type Filters } from './filters'
 import { hasMain } from './inventory'
 import type { Ingredient, Gap } from './meal'
-import { menus, quantity, summary, type Candidate, type Dish, type Menu, type Plan } from './plan'
+import { menus, rank, quantity, summary, type Candidate, type Dish, type Menu, type Plan } from './plan'
 
 const emoji: Record<string, string> = {
   鸡蛋: '🥚', 番茄: '🍅', 青椒: '🫑', 熟米饭: '🍚', 小葱: '🌱',
@@ -17,7 +18,8 @@ const emoji: Record<string, string> = {
 function sampleIngredients(menu: Menu) {
   const ingredients = new Map<string, string>()
   for (const recipe of menu.recipes) {
-    for (const item of [...recipe.needs, recipe.alternative.to]) {
+    if (recipe.alternative) ingredients.set(recipe.alternative.to.name, recipe.alternative.to.unit)
+    for (const item of recipe.needs) {
       ingredients.set(item.name, item.unit)
     }
   }
@@ -40,11 +42,12 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
     update({ stock })
   }
   const options = sampleIngredients(menu)
+  const generated = menu.source === 'fixture'
   const items = plan.stock.filter(item => !item.staple)
   const staples = plan.stock.filter(item => item.staple).map(item => item.name)
   const stapleLabel = staples.filter(name => name !== '清水').map(name => name === '食用油' ? '油' : name)
   stapleLabel.push('水')
-  const unmatched = items.filter(item => !options.has(item.name))
+  const unmatched = generated ? [] : items.filter(item => !options.has(item.name))
   // Check each dish separately so a time filter or a change in ranking cannot hide a unit mismatch.
   const pending = candidates.flatMap(dish => dish.gaps).filter(gap => gap.status === 'confirm')
   const uncertain = new Map(pending.map(gap => [gap.name, gap]))
@@ -57,11 +60,12 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
         <Button variant="ghost" size="sm" onClick={reset}><Icon name="reset" size={15} />重置示例</Button>
       </div>
       <div className="scenario">
-        {menus.map(source => <button key={source.id} aria-pressed={source === menu}
+        {menus.map(source => <button key={source.id} aria-pressed={source.id === menu.id || 'local-' + source.id === menu.id}
           onClick={() => switchMenu(source.id)}>
           <Icon name={source.id === 'quick' ? 'flash' : 'leaf'} size={16} />{source.label}
         </button>)}
       </div>
+      {generated && <button className="link mb-3" onClick={() => switchMenu(menu.id.replace(/^local-/, ''))}>← 返回示例菜单</button>}
       <div className="ingredients-grid">
         {items.map((item, index) => <button key={item.name + ':' + index} className="stock-tile" data-pending={uncertain.has(item.name)} onClick={() => edit(item)}>
           <Icon name="edit" size={13} />
@@ -99,6 +103,11 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
 }
 
 export function Photo({ id }: { id: string }) {
+  id = id.split(':').at(-1)!
+  if (import.meta.env.DEV && ['light-soup', 'light-steam', 'light-pepper'].includes(id)) {
+    return <img loading="lazy" src={'/src/images/' + id + '.webp'} alt="" />
+  }
+  if (!menus.some(menu => menu.recipes.some(recipe => recipe.id === id))) return null
   return <img loading="lazy" width={1280} height={720}
     src={new URL(`./images/dish-${id}.webp`, import.meta.url).href} alt="" />
 }
@@ -130,7 +139,7 @@ export function RecipeCard({ dish, plan, favorite, pick }: CardProps) {
             {'★'.repeat(score)}
           </span> : null}
         </h2>
-        <p className="meta"><Icon name="clock" size={15} />{dish.time} 分钟 · {dish.level}</p>
+        <p className="meta"><Icon name="clock" size={15} />{dish.time} 分钟 · {dish.level}{dish.id.includes(':') && ' · ' + dish.servings + ' 人份'}</p>
         <Tag gaps={dish.gaps} />
       </div>
     </a>
@@ -189,23 +198,28 @@ function FilterEditor({ plan, apply, close }: {
   </dialog>
 }
 
-export function Recommendations({ menu, plan, candidates, update, favorite, pick }: KitchenProps & {
+export function Recommendations({ menu, plan, candidates, update, favorite, pick, generation }: KitchenProps & {
+  generation?: GenerationProps
   favorite: (id: string) => void; pick: (id: string) => void
 }) {
   const [filtering, setFiltering] = useState(false)
   const conditions = [plan.cuisine, plan.flavor, plan.level, plan.limit ? plan.limit + ' 分钟内' : ''].filter(Boolean)
   const activeLimit = (value: number) => value ? plan.limit === value : conditions.length === 0
-  const shown = candidates
-    .filter(dish => matchesFilters(dish, plan))
-    .map(dish => ({ dish, missing: dish.gaps.filter(gap => gap.status === 'buy').length, total: dish.gaps.length }))
-  shown.sort((a, b) => {
-    if (plan.order === 'time') return a.dish.time - b.dish.time
-    if (plan.order === 'lack') return a.missing - b.missing || a.total - b.total
-    return a.missing - b.missing || a.total - b.total || a.dish.time - b.dish.time
-  })
+  const batch = generation?.batch
+  const [expanded, setExpanded] = useState('')
+  const filterKey = JSON.stringify([batch?.key, ...conditions])
+  const showAll = !!batch && expanded === filterKey
+  const filtered = candidates.filter(dish => matchesFilters(dish, plan))
+  const shown = rank(showAll ? candidates : filtered, plan.order)
   return <section className="recommendations">
-    <div className="between"><h1>今天吃什么？</h1><a className="md:hidden link" href="#home">换食材</a></div>
-    <p className="muted">{menu.label} · 2 人份 · {shown.length} 道推荐</p>
+    <div className="between flex-wrap">
+      <div>
+        <div className="between"><h1>今天吃什么？</h1><a className="md:hidden link" href="#home">换食材</a></div>
+        <p className="muted">{batch ? (batch.reused ? '复用本批' : '本地生成') + ' · ' + batch.time : menu.label}
+          {' · '}{batch?.recipes[0].servings ?? 2} 人份 · {shown.length} 道推荐</p>
+      </div>
+      {import.meta.env.DEV && generation && <Generate {...generation} />}
+    </div>
     <div className="filters">
       {[0, 10, 15].map(value => <Button key={value} aria-pressed={activeLimit(value)}
         variant={activeLimit(value) ? 'secondary' : 'outline'} onClick={() => update(value ? { limit: value } : defaultFilters)}>
@@ -218,10 +232,14 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
     </div>
     {filtering && <FilterEditor plan={plan} apply={update} close={() => setFiltering(false)} />}
     {conditions.length > 0 && <div className="active-filters">
-      {conditions.join(' · ')}<button className="link" onClick={() => update(defaultFilters)}>清除条件</button>
+      {conditions.join(' · ')}
+      {batch && filtered.length < candidates.length && <button className="link" onClick={() => setExpanded(showAll ? '' : filterKey)}>
+        {showAll ? '恢复筛选' : '查看上批全部'}
+      </button>}
+      <button className="link" onClick={() => update(defaultFilters)}>清除条件</button>
     </div>}
     {shown.length ? <div className="recipes">
-      {shown.map(({ dish }) => <RecipeCard key={dish.id} dish={dish} plan={plan}
+      {shown.map(dish => <RecipeCard key={dish.id} dish={dish} plan={plan}
         favorite={() => favorite(dish.id)} pick={() => pick(dish.id)} />)}
     </div> : <div className="empty panel">
       <h2>本组没有符合条件的菜谱</h2>

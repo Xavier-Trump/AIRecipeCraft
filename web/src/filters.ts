@@ -54,7 +54,8 @@ export function matchesFilters(dish: Candidate, filters: Filters): boolean {
   const selected = restoreFilters(filters)
   if (selected.cuisine && dish.cuisine !== selected.cuisine) return false
   if (selected.flavor) {
-    const tags = Object.hasOwn(demoFlavorTags, dish.variant) ? demoFlavorTags[dish.variant] : undefined
+    const variant = dish.variant.split(':').at(-1)!
+    const tags = Object.hasOwn(demoFlavorTags, variant) ? demoFlavorTags[variant] : undefined
     if (tags ? !tags.includes(selected.flavor) : !dish.flavor.includes(selected.flavor)) return false
   }
   if (selected.level && dish.level !== selected.level) return false

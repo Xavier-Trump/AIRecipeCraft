@@ -50,7 +50,7 @@ export function Notes({
   const savedNote = review?.note || '';
   const hasReview = Boolean(review);
   const canSubmit = score > 0 || note.trim().length > 0;
-  const info = nutritionExamples[name];
+  const info = Object.hasOwn(nutritionExamples, name) ? nutritionExamples[name] : undefined;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -116,22 +116,26 @@ export function Notes({
             </svg>
             营养分析
           </h3>
-          <small>每人份 · 示例数据</small>
+          {info && <small>每人份 · 示例数据</small>}
         </div>
-        <dl>
-          <dt>热量估算</dt>
-          <dd>
-            <strong>{info ? `约 ${info.kcal} 千卡` : '待核对'}</strong>
-          </dd>
-          <dt>营养成分</dt>
-          <dd>
-            {info ? info.nutrients.map((nutrient) => <span key={nutrient}>{nutrient}</span>) : '待核对'}
-          </dd>
-          <dt>饮食建议</dt>
-          <dd>{info ? <span className="advice">{info.advice}</span> : '待核对'}</dd>
-          <dt>过敏提示</dt>
-          <dd>{info?.allergen ? <span className="allergen">{info.allergen}</span> : '请核对食材与调料标签'}</dd>
-        </dl>
+        {info ? (
+          <dl>
+            <dt>热量估算</dt>
+            <dd>
+              <strong>约 {info.kcal} 千卡</strong>
+            </dd>
+            <dt>营养成分</dt>
+            <dd>
+              {info.nutrients.map((nutrient) => <span key={nutrient}>{nutrient}</span>)}
+            </dd>
+            <dt>饮食建议</dt>
+            <dd><span className="advice">{info.advice}</span></dd>
+            <dt>过敏提示</dt>
+            <dd>{info.allergen ? <span className="allergen">{info.allergen}</span> : '请核对食材与调料标签'}</dd>
+          </dl>
+        ) : (
+          <p className="mt-2">这道菜暂未提供营养数据，请核对食材与调料标签。</p>
+        )}
       </section>
 
       <dialog
