@@ -101,7 +101,7 @@ export function combinedAmount(stock: Ingredient, added: Ingredient): number | n
   return Number.isFinite(total) ? total : null;
 }
 
-function groupByName(items: readonly Ingredient[]) {
+export function groupByName(items: readonly Ingredient[]) {
   const groups = new Map<string, Ingredient[]>();
   for (const item of items) {
     const rows = groups.get(item.name);
@@ -109,6 +109,22 @@ function groupByName(items: readonly Ingredient[]) {
     else groups.set(item.name, [item]);
   }
   return groups;
+}
+
+export function totalQuantity(rows: readonly Ingredient[], preferred?: string): Ingredient | undefined {
+  if (!rows.length || rows.some(item => item.amount === null) || !compatibleUnits(rows) || !hasCompatibleStates(rows)) return;
+  const unit = preferred ?? outputUnit(rows, []).unit;
+  const factor = unitInfo(unit).factor;
+  const amount = clean(rows.reduce((sum, row) => sum + convert(row, factor), 0));
+  return { ...rows[0], unit, amount };
+}
+
+function stockMatches(needs: Ingredient[], stock: Ingredient[]) {
+  // An ordinary recipe can use fresh stock. A specific preparation still needs an explicit match.
+  if (needs.every(item => !normalizedState(item))) {
+    return stock.every(item => !normalizedState(item) || normalizedState(item) === '新鲜');
+  }
+  return hasCompatibleStates([...needs, ...stock]);
 }
 
 export function calculate(
@@ -125,7 +141,7 @@ export function calculate(
     if (allRows.some((ingredient) => ingredient.staple)) continue;
     if (
       allRows.some((ingredient) => ingredient.amount === null) ||
-      !hasCompatibleStates(allRows) ||
+      !stockMatches(neededRows, stockRows) ||
       !compatibleUnits(allRows)
     ) {
       gaps.push({ name, status: 'confirm', amount: null, unit: neededRows[0].unit,

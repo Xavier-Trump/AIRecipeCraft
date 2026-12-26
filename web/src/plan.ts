@@ -18,6 +18,7 @@ export type Plan = Filters & {
   selected: string[]
   swapped: string[]
   favorites: string[]
+  cooked: string[]
   reviews: Record<string, Review>
   shopping: ShoppingState
   order: string
@@ -25,7 +26,7 @@ export type Plan = Filters & {
 
 export function freshPlan(menu: Menu): Plan {
   return {
-    stock: menu.stock, selected: [], swapped: [], favorites: [], reviews: {},
+    stock: menu.stock, selected: [], swapped: [], favorites: [], cooked: [], reviews: {},
     shopping: { cleared: false, edits: {} }, ...defaultFilters, order: 'default',
   }
 }
@@ -85,30 +86,44 @@ export function summary(gaps: Gap[]) {
   return parts.join(' · ')
 }
 
+export function forVariant(plan: Plan, recipe: Recipe, variant: string) {
+  const swapped = plan.swapped.filter(id => id !== recipe.id)
+  if (recipe.alternative?.id === variant) swapped.push(recipe.id)
+  return { ...plan, swapped }
+}
+
 export const storageKey = 'aiRecipeCraft.v2.sample.1'
 
 export function restoreStock(menu: Menu, saved: Ingredient[]) {
   return readInventory(saved, menu.stock)
 }
 
-function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boolean): Plan {
+export function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boolean): Plan {
   const plan = freshPlan(menu)
   if (!saved) return plan
   const ids = menu.recipes.map(recipe => recipe.id)
-  for (const key of ['selected', 'swapped', 'favorites'] as const) {
+  for (const key of ['selected', 'swapped'] as const) {
     const stored = saved[key]
     if (Array.isArray(stored)) plan[key] = ids.filter(id => stored.includes(id))
   }
   for (const recipe of menu.recipes) {
     for (const id of [recipe.id, recipe.alternative?.id]) {
       if (!id) continue
+      for (const key of ['favorites', 'cooked'] as const) {
+        if (Array.isArray(saved[key]) && saved[key].includes(id)) plan[key].push(id)
+      }
       const review = saved.reviews?.[id]
       if (review && typeof review.note === 'string' && Number.isInteger(review.score)
         && review.score >= 0 && review.score <= 5) {
-        plan.reviews[id] = { score: review.score, note: review.note.slice(0, 300) }
+        plan.reviews[id] = { score: review.score, note: menu.source === 'legacy' ? review.note : review.note.slice(0, 300) }
       }
     }
   }
+  // Before variant bookmarks, a favorite followed the active swap.
+  if (!saved.cooked) plan.favorites = plan.favorites.map(id => {
+    const item = menu.recipes.find(recipe => recipe.id === id)
+    return item && plan.swapped.includes(id) ? item.alternative?.id ?? id : id
+  })
   Object.assign(plan, restoreFilters(saved))
   if (saved.order === 'time' || saved.order === 'lack') plan.order = saved.order
   if (Array.isArray(saved.stock)) {
@@ -120,13 +135,7 @@ function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boo
   return plan
 }
 
-export function loadPreview() {
-  let saved: { version?: number; combinations?: unknown; active?: string; plans?: Record<string, Partial<Plan>> } | null = null
-  try {
-    saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-  } catch {
-    // A disabled storage area should still allow an in-memory preview.
-  }
+export function restorePreview(saved?: { version?: number; combinations?: unknown; active?: string; plans?: Record<string, Partial<Plan>> }) {
   const active = menus.find(menu => menu.id === saved?.active)?.id ?? menus[0].id
   const plans: Record<string, Plan> = {}
   for (const menu of menus) plans[menu.id] = restorePlan(menu, saved?.plans?.[menu.id], saved?.version === 2)

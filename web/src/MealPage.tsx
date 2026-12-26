@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { editPurchase, shoppingRows, type ShoppingRow, type ShoppingState } from './shopping'
 import { breakdown, sections, shoppingText } from './shoppingText'
 import { Button } from './ui/button'
+import { download } from './download'
 import { Icon } from './Icon'
 import { Photo, Tag } from './Kitchen'
 import { quantity, type Dish, type Menu } from './plan'
@@ -25,7 +26,7 @@ export function MealSummary({ dishes, gaps, remove, menu, onExample }: MealProps
         </button>)}
       </div>
       <div aria-live="polite"><Tag gaps={gaps} /></div>
-    </> : menu.source === 'fixture' ? <p className="muted mt-1.5">点「＋」把喜欢的菜加入本餐，自动合并购物清单。</p> : <>
+    </> : menu.source !== 'sample' ? <p className="muted mt-1.5">点「＋」把喜欢的菜加入本餐，自动合并购物清单。</p> : <>
       <p className="muted mt-1.5">点「＋」选菜，或试选两道菜看看库存够不够。</p>
       <Button className="self-start mt-3" variant="secondary" size="sm"
         onClick={() => onExample(example.map(dish => dish.id))}>
@@ -33,15 +34,6 @@ export function MealSummary({ dishes, gaps, remove, menu, onExample }: MealProps
       </Button>
     </>}
   </aside>
-}
-
-function exportList(dishes: Dish[], rows: ShoppingRow[]) {
-  const link = document.createElement('a')
-  const text = shoppingText(dishes, rows)
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-  link.download = '本餐购物清单.txt'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
 function PurchaseEditor({ row, save, close }: {
@@ -151,7 +143,7 @@ function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'rem
         <Button variant="ghost" size="sm" ref={editing?.gap.name === row.gap.name ? editTrigger : undefined}
           onClick={() => update({ ...row, amount: null })}>撤销确认</Button>
       </div>)}
-      <Button size="lg" className="w-full mt-5 mb-1" onClick={() => exportList(dishes, rows)}>
+      <Button size="lg" className="w-full mt-5 mb-1" onClick={() => download('本餐购物清单.txt', shoppingText(dishes, rows))}>
         <Icon name="download" />导出购物清单
       </Button>
     </>}

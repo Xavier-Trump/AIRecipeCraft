@@ -31,8 +31,8 @@ type KitchenProps = {
   candidates: Candidate[]
 }
 
-export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...library }: KitchenProps & LibraryProps & {
-  switchMenu: (id: string) => void; reset: () => void
+export function Pantry({ menu, plan, candidates, update, switchMenu, reset, personal, ...library }: KitchenProps & LibraryProps & {
+  switchMenu: (id: string) => void; reset: () => void; personal?: boolean
 }) {
   const [manager, manage] = useState<'inventory' | 'list'>()
   const [editing, edit] = useState<Ingredient | null>()
@@ -42,7 +42,7 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
     update({ stock })
   }
   const options = sampleIngredients(menu)
-  const generated = menu.source === 'fixture'
+  const generated = menu.source !== 'sample'
   const items = plan.stock.filter(item => !item.staple)
   const staples = plan.stock.filter(item => item.staple).map(item => item.name)
   const stapleLabel = staples.filter(name => name !== '清水').map(name => name === '食用油' ? '油' : name)
@@ -65,7 +65,8 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
           <Icon name={source.id === 'quick' ? 'flash' : 'leaf'} size={16} />{source.label}
         </button>)}
       </div>
-      {generated && <button className="link mb-3" onClick={() => switchMenu(menu.id.replace(/^local-/, ''))}>← 返回示例菜单</button>}
+      {personal && <button className="link mb-3 mr-4" aria-pressed={menu.id === 'personal'} onClick={() => switchMenu('personal')}>旧版食谱</button>}
+      {menu.source === 'fixture' && <button className="link mb-3" onClick={() => switchMenu(menu.id.replace(/^local-/, ''))}>← 返回示例菜单</button>}
       <div className="ingredients-grid">
         {items.map((item, index) => <button key={item.name + ':' + index} className="stock-tile" data-pending={uncertain.has(item.name)} onClick={() => edit(item)}>
           <Icon name="edit" size={13} />
@@ -88,8 +89,13 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...l
         </p>}
         {[...uncertain.values()].map(gap => {
           const amounts = pending.filter(item => item.name === gap.name).map(item => item.needs.map(quantity).join(' + '))
+          if (!gap.stock.length) return null
           return <p key={gap.name} className="hint pending-hint"><Icon name="info" size={16} />
             {gap.name}待确认 · 菜谱需 {[...new Set(amounts)].join(' 或 ')}，库存 {gap.stock.map(quantity).join('、')}
+            <button className="link shrink-0" aria-label={'核对' + gap.name + '库存'} onClick={() => {
+              if (gap.stock.length === 1) edit(gap.stock[0])
+              else manage('inventory')
+            }}>核对库存</button>
           </p>
         })}
       </div>
@@ -124,14 +130,14 @@ export function Heart({ dish, saved, toggle }: { dish: Dish; saved: boolean; tog
 }
 
 type CardProps = {
-  dish: Candidate; plan: Plan; favorite: () => void; pick?: () => void
+  dish: Candidate; plan: Plan; href?: string; favorite: () => void; pick?: () => void
 }
 
-export function RecipeCard({ dish, plan, favorite, pick }: CardProps) {
+export function RecipeCard({ dish, plan, favorite, pick, href }: CardProps) {
   const selected = plan.selected.includes(dish.id)
   const score = plan.reviews[dish.variant]?.score
   return <article className="recipe panel">
-    <a className="open" href={'#' + dish.id}>
+    <a className="open" href={href ?? '#' + dish.id}>
       <div className="photo"><Photo id={dish.id} />{dish.swapped && <small>原菜示意图</small>}</div>
       <div className="description">
         <h2 className="dish-title">{dish.name}
@@ -139,12 +145,12 @@ export function RecipeCard({ dish, plan, favorite, pick }: CardProps) {
             {'★'.repeat(score)}
           </span> : null}
         </h2>
-        <p className="meta"><Icon name="clock" size={15} />{dish.time} 分钟 · {dish.level}{dish.id.includes(':') && ' · ' + dish.servings + ' 人份'}</p>
-        <Tag gaps={dish.gaps} />
+        <p className="meta"><Icon name="clock" size={15} />{dish.time ? dish.time + ' 分钟' : '用时未知'}{dish.level && ' · ' + dish.level}{dish.id.includes(':') && ' · ' + dish.servings + ' 人份'}</p>
+        {dish.needs.length ? <Tag gaps={dish.gaps} /> : <span className="tag missing">食材待核对</span>}
       </div>
     </a>
-    <Heart dish={dish} saved={plan.favorites.includes(dish.id)} toggle={favorite} />
-    {pick && <Button size="icon" variant={selected ? 'secondary' : 'default'} className="pick"
+    <Heart dish={dish} saved={plan.favorites.includes(dish.variant)} toggle={favorite} />
+    {pick && dish.needs.length > 0 && <Button size="icon" variant={selected ? 'secondary' : 'default'} className="pick"
       aria-pressed={selected} aria-label={dish.name + (selected ? '移出本餐' : '加入本餐')} onClick={pick}>
       <Icon name={selected ? 'check' : 'plus'} size={20} />
     </Button>}
@@ -216,7 +222,7 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
       <div>
         <div className="between"><h1>今天吃什么？</h1><a className="md:hidden link" href="#home">换食材</a></div>
         <p className="muted">{batch ? (batch.reused ? '复用本批' : '本地生成') + ' · ' + batch.time : menu.label}
-          {' · '}{batch?.recipes[0].servings ?? 2} 人份 · {shown.length} 道推荐</p>
+          {menu.id !== 'personal' && ' · ' + (batch?.recipes[0].servings ?? 2) + ' 人份'} · {shown.length} 道推荐</p>
       </div>
       {import.meta.env.DEV && generation && <Generate {...generation} />}
     </div>
@@ -240,7 +246,7 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
     </div>}
     {shown.length ? <div className="recipes">
       {shown.map(dish => <RecipeCard key={dish.id} dish={dish} plan={plan}
-        favorite={() => favorite(dish.id)} pick={() => pick(dish.id)} />)}
+        favorite={() => favorite(dish.variant)} pick={() => pick(dish.id)} />)}
     </div> : <div className="empty panel">
       <h2>本组没有符合条件的菜谱</h2>
       <Button variant="ghost" onClick={() => update(defaultFilters)}><Icon name="reset" />重置筛选</Button>

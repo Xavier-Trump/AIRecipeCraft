@@ -47,7 +47,7 @@ function ingredient(item: Ingredient) {
 }
 
 // Go checks cooking rules. Check the wire shape before using it in the shared UI.
-function validRecipe(dish: Recipe, servings: number) {
+export function validRecipe(dish: Recipe, servings: number) {
   if (!dish || dish.servings !== servings || !text(dish.id, dish.name, dish.alias, dish.cuisine, dish.flavor, dish.level)
     || !Number.isSafeInteger(dish.time) || dish.time < 1 || !steps(dish.steps)
     || !Array.isArray(dish.needs) || !dish.needs.length || !dish.needs.every(ingredient)) return false
@@ -88,12 +88,27 @@ export async function generate(plan: Plan, servings: number, signal: AbortSignal
 // Keep earlier dishes reachable from the meal and favorites when recommendations change.
 export function nextSession(sample: Menu, previous: Session | undefined, input: Plan, batch: Batch): Session {
   const id = 'local-' + sample.id
-  const recipes = batch.recipes.map(dish => ({ ...dish, id: id + ':' + dish.id }))
+  const recipes = batch.recipes.map(dish => {
+    const prefix = id + ':' + dish.servings + ':'
+    const alternative = dish.alternative && { ...dish.alternative, id: prefix + dish.alternative.id }
+    return { ...dish, id: prefix + dish.id, alternative }
+  })
   const earlier = previous?.menu.recipes.filter(item => !recipes.some(dish => dish.id === item.id)) ?? []
   const menu = { ...sample, id, source: 'fixture', recipes: [...recipes, ...earlier] }
   const plan = {
     ...(previous?.plan ?? freshPlan(menu)),
     stock: input.stock, order: input.order, ...restoreFilters(input),
+  }
+  if (previous) {
+    for (const dish of recipes) {
+      if (plan.selected.includes(dish.id)) continue
+      const old = earlier.find(item => item.id.split(':').at(-1) === dish.id.split(':').at(-1)
+        && plan.selected.includes(item.id))
+      if (!old) continue
+      plan.selected = plan.selected.map(key => key === old.id ? dish.id : key)
+      plan.swapped = plan.swapped.filter(key => key !== dish.id)
+      if (plan.swapped.includes(old.id)) plan.swapped.push(dish.id)
+    }
   }
   return { menu, plan, batch }
 }

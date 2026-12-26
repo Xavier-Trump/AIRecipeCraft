@@ -151,8 +151,19 @@ test('preserves rows and flags conflicting or unspecified states', () => {
 
   const frozenStock = item('鸡肉', 500, 'g', { state: '冷冻' });
   assert.equal(calculate([freshNeed], [frozenStock])[0].status, 'confirm');
-  assert.equal(calculate([item('鸡肉', 300, 'g')], [freshStock])[0].status, 'confirm');
+  const ordinary = item('鸡肉', 300, 'g');
+  assert.equal(calculate([ordinary], [freshStock])[0].amount, 100);
+  assert.equal(calculate([ordinary], [frozenStock])[0].status, 'confirm');
   assert.equal(calculate([freshNeed], [item('鸡肉', 500, 'g')])[0].status, 'confirm');
+});
+
+test('fresh eggs offset ordinary recipe needs and round only the final shortage', () => {
+  const stock = [item('鸡蛋', 2, '个', { state: '新鲜' })];
+  const needs = [item('鸡蛋', 3, '个'), item('鸡蛋', 4.5, '个')];
+  assert.deepEqual(needs.map(need => calculate([need], stock)[0].amount), [1, 3]);
+  assert.equal(calculate(needs, stock)[0].amount, 6);
+  assert.deepEqual(calculate([item('鸡蛋', 2, '个')], stock), []);
+  assert.equal(calculate(needs, [item('鸡蛋', null, '个', { state: '新鲜' })])[0].status, 'confirm');
 });
 
 test('bypasses ingredients marked as staples', () => {

@@ -197,7 +197,30 @@
                 <div class="ingredient-card-arrow">›</div>
             </div>
         </div>
+        <button type="button" class="load-btn" id="exportV1" style="margin-top:20px">导出旧版数据供 V2 导入</button>
+        <p id="exportStatus" role="status"></p>
     </div>
+    <script>
+        document.getElementById('exportV1').addEventListener('click', () => {
+            const status = document.getElementById('exportStatus');
+            try {
+                const keys = ['commonIngredientGroups', 'historyRecipes', 'collectRecipes', 'tryRecipes', 'shoppingList'];
+                const data = Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)]));
+                if (!Object.values(data).some(Boolean)) {
+                    status.textContent = '没有找到旧版记录，请使用原浏览器打开原来的页面地址。';
+                    return;
+                }
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+                link.download = 'AIRecipeCraft-V1.json';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                status.textContent = '请在 V2 的「我的食谱」中选择「数据管理」导入文件。';
+            } catch {
+                status.textContent = '暂时无法读取本地记录，请检查浏览器存储权限。';
+            }
+        });
+    </script>
 
     <!-- 生成历史弹窗 -->
     <div class="ingredient-modal" id="historyModal">

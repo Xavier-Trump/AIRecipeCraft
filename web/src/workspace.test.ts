@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { nextSession } from './generation.ts'
+import { readLegacy } from './legacy.ts'
+import { assess, forVariant, menus, restorePreview } from './plan.ts'
+import { backup, emptyWorkspace, historyRow, mergeLegacy, readBackup } from './workspace.ts'
+
+const quick = menus[0]
+const batch = { key: 'two', recipes: quick.recipes, time: '12:00', reused: false }
+
+test('existing preview favorites retain the version selected before the upgrade', () => {
+  const saved = restorePreview({ plans: { quick: { favorites: ['tomato'], swapped: ['tomato'] } } })
+  assert.deepEqual(saved.plans.quick.favorites, ['tomato-alt'])
+  assert.deepEqual(saved.plans.quick.cooked, [])
+})
+
+test('backup restores draft, rating, original history and bookmarked alternative across serving changes', () => {
+  const work = emptyWorkspace()
+  const first = nextSession(quick, undefined, work.preview.plans.quick, batch)
+  const original = first.menu.recipes[0]
+  const variant = original.alternative!.id
+  first.plan.selected = [original.id]
+  first.plan.swapped = [original.id]
+  first.plan.cooked = [variant]
+  first.plan.favorites = [variant]
+  first.plan.reviews[variant] = { score: 4, note: '少油' }
+  work.history = [historyRow(first)]
+  const recipes = quick.recipes.map(item => ({ ...item, servings: 4 }))
+  const next = nextSession(quick, first, first.plan, { ...batch, recipes, key: 'four' })
+  work.sessions[next.menu.id] = next
+  work.preview.active = next.menu.id
+  const restored = readBackup(JSON.parse(backup(work)))
+  const { plan, menu } = restored.sessions[restored.preview.active]
+  assert.equal(menu.recipes.find(item => item.id === plan.selected[0])?.servings, 4)
+  assert.equal(restored.history[0].ids[0], original.id)
+  assert.deepEqual(plan.cooked, plan.favorites)
+  assert.equal(plan.reviews[variant].score, 4)
+  assert.equal(assess(original, forVariant(plan, original, original.id)).name, '番茄滑蛋')
+  assert.equal(assess(original, forVariant(plan, original, variant)).name, '番茄豆腐')
+})
+
+test('V1 merge is repeatable and damaged references fail before applying a backup', () => {
+  const recipe = { id: '100_0', name: '炒蛋', ingredients: { has: ['鸡蛋（2个）'] }, steps: ['炒熟'] }
+  const data = readLegacy({ historyRecipes: [{ recipe }], collectRecipes: [recipe], shoppingList: ['青椒两个'] })
+  const work = mergeLegacy(emptyWorkspace(), data)
+  assert.equal(work.personal.entries[0].recipe.needs[0].amount, 2)
+  assert.deepEqual(mergeLegacy(work, data), work)
+  const file = JSON.parse(backup(work))
+  assert.equal(readBackup(file).personal.plan.favorites.length, 1)
+  file.work.history[0].ids = ['missing']
+  assert.throws(() => readBackup(file))
+  assert.equal(work.history[0].ids[0], work.personal.entries[0].recipe.id)
+})
