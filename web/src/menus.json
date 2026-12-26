@@ -1,0 +1,274 @@
+[
+  {
+    "id": "quick",
+    "label": "下班快手菜",
+    "source": "sample",
+    "version": 1,
+    "stock": [
+      { "name": "鸡蛋", "amount": 3, "unit": "个" },
+      { "name": "番茄", "amount": 2, "unit": "个" },
+      { "name": "青椒", "amount": 1, "unit": "个" },
+      { "name": "熟米饭", "amount": 300, "unit": "g" },
+      { "name": "小葱", "amount": 1, "unit": "根" },
+      { "name": "食用油", "amount": null, "unit": "mL", "staple": true },
+      { "name": "盐", "amount": null, "unit": "g", "staple": true },
+      { "name": "清水", "amount": null, "unit": "mL", "staple": true }
+    ],
+    "recipes": [
+      {
+        "id": "tomato",
+        "name": "番茄滑蛋",
+        "alias": "金玉满堂",
+        "time": 12,
+        "level": "新手友好",
+        "cuisine": "中餐",
+        "flavor": "酸甜嫩滑",
+        "servings": 2,
+        "needs": [
+          { "name": "番茄", "amount": 2, "unit": "个" },
+          { "name": "鸡蛋", "amount": 2, "unit": "个" },
+          { "name": "食用油", "amount": 15, "unit": "mL" },
+          { "name": "盐", "amount": 2, "unit": "g" }
+        ],
+        "steps": [
+          "番茄切小块，鸡蛋加 1g 盐打散。",
+          "中火热油 10mL，倒入蛋液，轻推约 40 秒，凝成嫩块后盛出。",
+          "用余下的油炒番茄，加剩余盐，中火煮 3 分钟至出汁。",
+          "倒回鸡蛋，轻翻约 1 分钟，至蛋液完全凝固。"
+        ],
+        "alternative": {
+          "id": "tomato-alt",
+          "name": "番茄豆腐",
+          "alias": "红玉白方",
+          "time": 14,
+          "from": "鸡蛋",
+          "to": { "name": "嫩豆腐", "amount": 200, "unit": "g" },
+          "reason": "嫩豆腐和鸡蛋一样柔软，能吸收番茄的汤汁。",
+          "adjust": "先把番茄炒出汁，再放入豆腐小火焖煮，轻推防碎。",
+          "flavor": "少了蛋香，豆香和番茄的酸甜更突出。",
+          "steps": [
+            "番茄切小块，嫩豆腐切成约 2 厘米的方块。",
+            "中火热油，放入番茄和盐，炒约 3 分钟至出汁。",
+            "放入豆腐，小火焖煮约 5 分钟，轻推入味。",
+            "待豆腐完全热透，稍稍收汁即可出锅。"
+          ]
+        }
+      },
+      {
+        "id": "pepper",
+        "name": "青椒炒蛋",
+        "alias": "翠玉抱金",
+        "time": 15,
+        "level": "新手友好",
+        "cuisine": "中餐",
+        "flavor": "清香咸鲜",
+        "servings": 2,
+        "needs": [
+          { "name": "青椒", "amount": 1, "unit": "个" },
+          { "name": "鸡蛋", "amount": 2, "unit": "个" },
+          { "name": "食用油", "amount": 15, "unit": "mL" },
+          { "name": "盐", "amount": 2, "unit": "g" }
+        ],
+        "steps": [
+          "青椒去籽切丝，鸡蛋加 1g 盐打散。",
+          "中火热油 10mL，炒蛋约 40 秒，凝成嫩块后盛出。",
+          "用余下的油大火炒青椒 2 分钟，炒至断生。",
+          "加入鸡蛋与剩余盐，翻炒 1 分钟至鸡蛋全熟。"
+        ],
+        "alternative": {
+          "id": "pepper-alt",
+          "name": "青椒肉丝",
+          "alias": "翠玉银丝",
+          "time": 18,
+          "from": "鸡蛋",
+          "to": { "name": "猪里脊", "amount": 150, "unit": "g" },
+          "reason": "里脊肉切丝后容易熟，和青椒丝能均匀混合。",
+          "adjust": "肉丝先炒至变色盛出，青椒断生后回锅炒熟。",
+          "flavor": "口感更紧实，肉香衬出青椒的清甜。",
+          "steps": [
+            "青椒去籽切丝，里脊切细丝，拌入一半盐。",
+            "中火热油 10mL，肉丝炒散至变色盛出。",
+            "余下 5mL 油大火炒青椒约 2 分钟。",
+            "倒回肉丝，加剩余盐，炒至肉丝中心完全熟透。"
+          ]
+        }
+      },
+      {
+        "id": "rice",
+        "name": "葱香蛋炒饭",
+        "alias": "金粒飘香",
+        "time": 16,
+        "level": "家常菜",
+        "cuisine": "中餐",
+        "flavor": "葱香咸鲜",
+        "servings": 2,
+        "needs": [
+          { "name": "熟米饭", "amount": 300, "unit": "g" },
+          { "name": "鸡蛋", "amount": 1, "unit": "个" },
+          { "name": "小葱", "amount": 1, "unit": "根" },
+          { "name": "食用油", "amount": 10, "unit": "mL" },
+          { "name": "盐", "amount": 2, "unit": "g" }
+        ],
+        "steps": [
+          "米饭拨松，葱白与葱绿分开切末，鸡蛋打散。",
+          "中火热油，炒香葱白，倒入蛋液炒至凝固。",
+          "加米饭转中大火翻炒 3～5 分钟，压散饭团至整锅热透。",
+          "加盐和葱绿，翻匀 20 秒出锅。"
+        ],
+        "alternative": {
+          "id": "rice-alt",
+          "name": "青椒蛋炒饭",
+          "alias": "翡翠金粒",
+          "time": 18,
+          "from": "小葱",
+          "to": { "name": "青椒", "amount": 1, "unit": "个" },
+          "reason": "青椒切丁能给米饭增添清香和脆感。",
+          "adjust": "青椒丁先炒去水汽，最后与米饭和炒蛋拌匀。",
+          "flavor": "葱香变为清爽的椒香，吃起来更脆。",
+          "steps": [
+            "米饭拨松，青椒去籽切丁，鸡蛋打散。",
+            "中火热油，蛋液炒至凝固盛出。",
+            "青椒丁炒至断生，加米饭翻炒 3～5 分钟至热透。",
+            "倒回鸡蛋，加入盐，翻匀至鸡蛋全熟。"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "fridge",
+    "label": "冰箱清库存",
+    "source": "sample",
+    "version": 1,
+    "stock": [
+      { "name": "青菜", "amount": 150, "unit": "g" },
+      { "name": "嫩豆腐", "amount": 200, "unit": "g" },
+      { "name": "鲜香菇", "amount": 100, "unit": "g" },
+      { "name": "胡萝卜", "amount": 1, "unit": "根" },
+      { "name": "猪里脊", "amount": 200, "unit": "g" },
+      { "name": "生抽", "amount": 10, "unit": "mL" },
+      { "name": "食用油", "amount": null, "unit": "mL", "staple": true },
+      { "name": "盐", "amount": null, "unit": "g", "staple": true },
+      { "name": "清水", "amount": null, "unit": "mL", "staple": true }
+    ],
+    "recipes": [
+      {
+        "id": "tofu",
+        "name": "白菜豆腐汤",
+        "alias": "白玉清汤",
+        "time": 15,
+        "level": "新手友好",
+        "cuisine": "中餐",
+        "flavor": "清淡鲜甜",
+        "servings": 2,
+        "needs": [
+          { "name": "白菜", "amount": 100, "unit": "g" },
+          { "name": "嫩豆腐", "amount": 200, "unit": "g" },
+          { "name": "清水", "amount": 600, "unit": "mL" },
+          { "name": "盐", "amount": 2, "unit": "g" }
+        ],
+        "steps": [
+          "白菜梗切条、叶切片，豆腐切小块。",
+          "水烧开，放入白菜梗，中火煮 3 分钟。",
+          "加豆腐和白菜叶，小火煮 4 分钟至菜梗软嫩。",
+          "加盐轻轻搅匀，盛入汤碗。"
+        ],
+        "alternative": {
+          "id": "tofu-alt",
+          "name": "青菜豆腐汤",
+          "alias": "一碗春色",
+          "time": 12,
+          "from": "白菜",
+          "to": { "name": "青菜", "amount": 120, "unit": "g" },
+          "reason": "青菜清甜、易熟，和嫩豆腐一起煮能保留清爽的汤底。",
+          "adjust": "先煮豆腐，青菜梗煮 1 分钟，最后加菜叶煮约 40 秒。",
+          "flavor": "菜梗更脆，汤里多一丝鲜绿叶菜的清香。",
+          "steps": [
+            "青菜洗净，梗叶分开切段，豆腐切小块。",
+            "水烧开，放入豆腐，小火煮 3 分钟。",
+            "放青菜梗煮 1 分钟，再放菜叶煮约 40 秒至断生。",
+            "加盐轻轻搅匀，盛入汤碗。"
+          ]
+        }
+      },
+      {
+        "id": "greens",
+        "name": "香菇炒青菜",
+        "alias": "林间翡翠",
+        "time": 12,
+        "level": "新手友好",
+        "cuisine": "中餐",
+        "flavor": "鲜香清爽",
+        "servings": 2,
+        "needs": [
+          { "name": "青菜", "amount": 80, "unit": "g" },
+          { "name": "鲜香菇", "amount": 100, "unit": "g" },
+          { "name": "食用油", "amount": 10, "unit": "mL" },
+          { "name": "盐", "amount": 2, "unit": "g" }
+        ],
+        "steps": [
+          "香菇去硬蒂切片，青菜梗叶分开切段。",
+          "中火热油，炒香菇 4～5 分钟至熟软。",
+          "转大火，先炒菜梗 1 分钟，再下菜叶炒约 40 秒。",
+          "菜叶断生后加盐，快速翻匀出锅。"
+        ],
+        "alternative": {
+          "id": "greens-alt",
+          "name": "蒜蓉青菜",
+          "alias": "碧玉飘香",
+          "time": 8,
+          "from": "鲜香菇",
+          "to": { "name": "蒜", "amount": 2, "unit": "瓣" },
+          "reason": "蒜末用量少，热油激出的香气可以给青菜提味。",
+          "adjust": "小火煸香蒜末，随后转大火快炒，省去炒香菇的时间。",
+          "flavor": "蒜香更鲜明，少了菌菇的鲜味和厚实口感。",
+          "steps": [
+            "蒜切末，青菜洗净，梗叶分开切段。",
+            "小火热油，蒜末炒约 15 秒至出香。",
+            "转大火，先炒梗约 1 分钟，再下叶片炒至断生。",
+            "加盐快速翻匀，趁热装盘。"
+          ]
+        }
+      },
+      {
+        "id": "pork",
+        "name": "胡萝卜炒肉",
+        "alias": "橙霞肉丝",
+        "time": 18,
+        "level": "家常菜",
+        "cuisine": "中餐",
+        "flavor": "咸鲜脆嫩",
+        "servings": 2,
+        "needs": [
+          { "name": "胡萝卜", "amount": 1, "unit": "根" },
+          { "name": "猪里脊", "amount": 200, "unit": "g" },
+          { "name": "生抽", "amount": 10, "unit": "mL" },
+          { "name": "食用油", "amount": 15, "unit": "mL" }
+        ],
+        "steps": [
+          "胡萝卜切细丝，里脊切丝，加生抽拌匀腌 5 分钟。",
+          "中大火热油 10mL，肉丝炒散约 3 分钟至变色，盛出。",
+          "余下的油炒胡萝卜丝 3 分钟至软。",
+          "倒回肉丝再炒约 2 分钟，确认肉丝中心熟透后出锅。"
+        ],
+        "alternative": {
+          "id": "pork-alt",
+          "name": "胡萝卜炒香菇",
+          "alias": "橙香山珍",
+          "time": 13,
+          "from": "猪里脊",
+          "to": { "name": "鲜香菇", "amount": 100, "unit": "g" },
+          "reason": "香菇的鲜味和弹性适合搭配胡萝卜丝。",
+          "adjust": "省去腌肉，香菇切片先炒熟，再和胡萝卜一起调味。",
+          "flavor": "肉香换成菌菇的鲜香，胡萝卜的甜味更明显。",
+          "steps": [
+            "胡萝卜切丝，香菇去硬蒂切片。",
+            "中火热油，香菇片翻炒约 5 分钟至熟软。",
+            "加胡萝卜丝，翻炒约 3 分钟至软。",
+            "淋入生抽，炒匀后出锅。"
+          ]
+        }
+      }
+    ]
+  }
+]

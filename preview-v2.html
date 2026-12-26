@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffdf7">
+<title>冰箱里有啥做啥 · AIRecipeCraft 静态预览</title>
+<style>
+.review-box,.nutrition-box { margin-top:16px; padding:16px; border-radius:15px; color:#354659; font-size:14px }
+.review-box { background:#f9f9f8; border:1px solid #e9e9e7 }
+.review-box h3,.nutrition-box h3 { display:flex; align-items:center; gap:7px }
+.review-box h3 svg,.nutrition-box h3 svg { fill:#f58c05; width:20px; height:20px }
+.review-box button { padding:5px 10px; border-radius:7px; border:1px solid #629bd7; color:#1769ac; background:white; font-size:13px }
+.review-box button svg { width:15px; height:15px }
+.review-box p { margin-top:8px; overflow-wrap:anywhere; white-space:pre-wrap }
+.review-box .score { color:#b45a00; letter-spacing:2px; font-size:17px }
+.nutrition-box { background:#eff7ff }
+.nutrition-box small { color:#526b82; font-size:12px }
+.nutrition-box dl { margin:13px 0 0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:10px 14px }
+.nutrition-box dt { line-height:26px }
+.nutrition-box dd { display:flex; align-items:center; gap:6px; margin:0; flex-wrap:wrap }
+.nutrition-box dd span { border:1px solid #d7dfe6; background:#fff; padding:2px 10px; font-size:13px; border-radius:16px }
+.nutrition-box .advice { color:#23683c; background:#e6f6ea; border-color:#83bd94 }
+.nutrition-box .allergen { color:#aa3126; background:#ffefed; border-color:#eea49c }
+#sheet .rating { padding:0; margin:16px 0 0; border:none; min-width:0 }
+#sheet .rating legend { font-size:14px; padding:0 }
+#sheet .rating label { position:relative; display:grid; place-items:center; margin:0; width:20%; font-size:32px; color:#a6a9a4; cursor:pointer }
+#sheet .rating input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+#sheet .rating label:has(:checked),#sheet .rating label:has(~ label :checked) { color:#e68100 }
+#sheet .rating label:has(:focus-visible) { outline:2px solid var(--green); border-radius:8px }
+#review-note { width:100%; display:block; resize:vertical; padding:10px; font:inherit; color:inherit; border:1px solid #dedfd3; border-radius:12px }
+* { box-sizing:border-box }
+html { scroll-padding-bottom:165px }
+:root { --ink:#293d31; --green:#367155; --mint:#e8f3e5; --red:#dc4b30; --paper:#fffcf6; --muted:#687169; --line:#ebe7dc; --blush:#fff0e7; --shadow:0 3px 14px #62401409 }
+body { margin:0; background:#e7f3e8; color:var(--ink); font:15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif }
+body, button, input, select { -webkit-tap-highlight-color:transparent }
+h1,h2,h3,p,ol { margin:0 }
+h1 { font-size:25px; line-height:1.32; letter-spacing:-.6px }
+h2 { font-size:19px; line-height:1.5 }
+h3 { font-size:16px }
+button,a,select,input { color:inherit; font:inherit }
+button,select { cursor:pointer }
+button { background:none; border:none; padding:0; display:inline-flex; align-items:center; justify-content:center; gap:6px; font-weight:600 }
+button:active { transform:scale(.975) }
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #257455; outline-offset:2px }
+button:disabled { opacity:.42; cursor:default }
+a { text-decoration:none }
+small,.muted { font-size:13px; color:var(--muted) }
+svg { width:20px; height:20px; flex-shrink:0; vertical-align:middle }
+img { display:block; width:100%; object-fit:cover }
+#app { max-width:480px; min-height:100dvh; margin:auto; background:var(--paper); position:relative; box-shadow:0 0 54px #263e3524; display:flex; flex-direction:column }
+@media(min-width:481px){ body { background:linear-gradient(#ffffff66,#ffffff66),url(assets/v2-garden.png) center/cover fixed } }
+main { padding:20px 19px 24px; flex:1 }
+.row,header,.bar,.meta,.tabs,.counter { display:flex; align-items:center; gap:10px }
+.row,header,.bar { justify-content:space-between }
+.row>* { min-width:0 }
+.tag { display:inline-flex; gap:4px; align-items:center; font-size:12px; font-weight:600; border-radius:9px; padding:3px 8px; color:var(--green); background:var(--mint) }
+.tag svg,.link svg,.meta svg { width:16px; height:16px }
+.warn { color:#a44421; background:var(--blush) }
+.badge { border-radius:30px; color:#435746; background:#fffef4ef; font-size:12px; font-weight:600; padding:4px 10px; box-shadow:0 1px 5px #4232180d; display:inline-flex; align-items:center; gap:4px }
+.badge svg { width:14px; height:14px }
+.link { font-size:13px; color:var(--green); min-height:36px }
+.primary,.secondary { border-radius:16px; padding:12px 14px; font-size:16px; min-height:50px; width:100%; gap:9px }
+.primary { color:white; background:var(--red); box-shadow:0 4px 0 #ac351d,0 6px 14px #e34a2822 }
+.secondary { background:var(--mint); color:var(--green) }
+.round { border-radius:50%; background:#fffef9; width:38px; height:38px; flex-shrink:0; box-shadow:0 1px 5px #3a260b10; border:1px solid #4538150f }
+.panel { border:1px solid var(--line); background:#fff; border-radius:21px; box-shadow:var(--shadow); padding:15px }
+.stack { display:grid; gap:12px; margin:14px 0 }
+.hero { background:url(assets/v2-phone.png) center/cover; aspect-ratio:16/9; position:relative }
+.hero h1 { position:absolute; text-align:center; width:100%; top:37%; font-size:clamp(25px,7.7vw,35px); color:#543b24; font-weight:900; letter-spacing:1px }
+.hero h1:after { content:''; display:block; width:34%; height:5px; margin:3px auto 0; background:#ffcc69; border-radius:50%; transform:rotate(-2deg) }
+.hero .row { padding:14px 16px; justify-content:flex-end; gap:6px }
+.hero a { text-decoration:underline; text-underline-offset:3px }
+.bar { padding:16px 19px 0 }
+.brand { display:flex; gap:5px; font-size:15px; font-weight:800; letter-spacing:-.5px; align-items:center }
+.brand svg { color:var(--green); width:22px; height:22px }
+.tabs { gap:4px; background:#f0eee4; padding:4px; border-radius:15px; margin:14px 0 }
+.tabs button { border-radius:12px; min-height:39px; flex:1; font-size:14px; color:#646959 }
+.tabs button[aria-pressed=true] { color:var(--green); background:white; box-shadow:0 2px 5px #51370010 }
+.tabs svg { width:17px }
+.pantry { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px }
+.item { display:flex; align-items:center; justify-content:center; background:white; border-radius:18px; min-height:99px; border:1px solid var(--line); box-shadow:var(--shadow); position:relative; flex-direction:column; gap:1px; font-size:14px }
+.staples { background:#edf4e5; border:0 }
+.item .emoji { font-size:30px; line-height:1.35 }
+.item small { font-weight:500; font-size:12px }
+.item svg { position:absolute; top:9px; right:9px; width:13px; height:13px; color:#819184 }
+.item.none { background:#f3f2eb; color:#7a7c70 }
+.basics { margin:14px 0 18px; font-size:13px; display:flex; align-items:center; color:var(--green); gap:6px }
+.basics svg { width:16px }
+footer { position:sticky; bottom:0; background:#fffefa; box-shadow:0 -3px 18px #38270007; border-top:1px solid var(--line); z-index:2; padding-bottom:env(safe-area-inset-bottom) }
+nav { display:flex; height:67px; align-items:center; justify-content:space-around }
+nav a { display:grid; justify-items:center; align-content:center; width:24%; height:100%; font-size:12px; gap:3px; color:#6b7269; position:relative }
+nav a[aria-current=page] { color:var(--red); font-weight:bold }
+nav svg { width:23px; height:23px }
+nav b { background:var(--red); color:white; border-radius:20px; padding:0 5px; font-size:11px; position:absolute; top:5px; left:55%; border:1px solid white }
+footer .row { padding:11px 19px 14px }
+footer .row+nav { border-top:1px solid var(--line) }
+footer .row .primary { width:auto; font-size:14px; min-height:43px; padding:9px 15px; border-radius:13px; flex-shrink:0 }
+footer strong,footer small { display:block }
+footer .action { padding:13px 19px 18px }
+.filters { display:flex; align-items:center; gap:7px; margin:15px 0 19px }
+.filters button,.filters select { font-size:13px; background:white; padding:9px 12px; border-radius:20px; color:#61705c; border:1px solid var(--line); white-space:nowrap; min-height:38px; font-weight:500 }
+.filters select { margin-left:auto; padding:7px; min-width:0 }
+.filters button[aria-pressed=true] { background:var(--green); color:white; border-color:transparent }
+.recipe { position:relative; padding:0; display:flex; align-items:stretch; overflow:hidden }
+.recipe .open { display:flex; flex:1; flex-direction:column; align-items:flex-start; padding:15px 8px 14px 135px; min-height:138px; gap:5px; text-align:left; border-radius:20px }
+.recipe .open:focus-visible { outline-offset:-4px }
+.recipe img { position:absolute; left:9px; top:9px; width:116px; height:calc(100% - 18px); border-radius:15px }
+.recipe strong { font-size:18px }
+.recipe .meta { gap:5px; font-size:12px; font-weight:400; margin-bottom:9px }
+.meta { font-size:13px; color:var(--muted); flex-wrap:wrap; gap:7px }
+.recipe .pick,.recipe .save { position:absolute; right:11px; width:36px; height:36px }
+.recipe .pick { bottom:11px; background:var(--red); color:white; box-shadow:none; border:0 }
+.pick[aria-pressed=true] { background:var(--green) }
+.recipe .save { top:7px; right:8px; color:#747b6b }
+.save[aria-pressed=true] { color:var(--red) }
+.save[aria-pressed=true] svg { fill:currentColor }
+.photo .save { background:#fffef9; width:38px; height:38px; border-radius:50% }
+.photo { position:relative }
+.photo img { height:clamp(225px,64vw,305px) }
+.photo .bar { position:absolute; top:0; width:100% }
+.detail { margin-top:-28px; background:var(--paper); position:relative; border-radius:27px 27px 0 0 }
+.detail .meta { margin:10px 0 22px }
+.detail h2,.meal h2 { margin:0 }
+.ingredients { margin-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.ingredients .row { gap:4px; padding:11px 10px; border-radius:13px; background:#f1f4e9; font-size:14px }
+.ingredients .warn { background:#ffece0 }
+
+ol { padding:0; list-style:none; counter-reset:step }
+li { display:flex; margin:13px 0; gap:12px; line-height:1.8 }
+li:before { counter-increment:step; content:counter(step); color:#a73d21; background:#ffeadf; border-radius:50%; flex:none; text-align:center; width:26px; height:26px; font-size:14px; font-weight:700 }
+.banner { position:relative; padding:14px 16px; text-align:center; height:143px; background:url(assets/v2-market.png) center 50%/cover }
+.banner h1 { margin-top:14px }
+.banner .row .badge { margin-left:auto }
+.meal { padding-top:0 }
+.dish { display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:17px }
+.dish .open { justify-content:flex-start; text-align:left; gap:12px; flex:1 }
+.dish img { width:54px; height:54px; border-radius:11px }
+.dish small { display:block; font-weight:400 }
+.dish .round { box-shadow:none; background:#f8f7f1 }
+.buy { display:flex; align-items:center; gap:10px; padding:13px; border:1px solid var(--line); background:white; border-radius:16px }
+.buy .desc { flex:1; min-width:0; overflow-wrap:anywhere }
+.buy small { display:block; margin:3px 0 }
+.buy input { width:21px; height:21px; accent-color:var(--green); margin:0 }
+.buy input:checked+.desc { text-decoration:line-through; opacity:.55 }
+.buy button { background:var(--blush); color:#a13e25; padding:7px 10px; border-radius:11px; font-size:14px }
+.buy svg { width:14px }
+.empty { text-align:center; padding:20px; line-height:2; border-radius:20px; background:#f1f5e9; margin:16px 0 }
+.empty img { border-radius:16px; margin-bottom:14px }
+.empty button { margin-top:10px; color:var(--green) }
+dialog { width:min(90vw,382px); color:var(--ink); padding:21px; border:0; border-radius:23px; background:var(--paper) }
+dialog::backdrop { background:#1a251e66; backdrop-filter:blur(3px) }
+dialog p { margin:14px 0; color:var(--muted); line-height:1.8 }
+dialog .actions { margin-top:20px }
+dialog label { display:block; font-size:14px; margin:15px 0 5px }
+dialog input { padding:10px; min-width:0; border:1px solid #dedfd3; width:100%; border-radius:12px; font-size:16px }
+.counter input { text-align:center; flex:1 }
+.counter button { width:42px; height:42px; background:var(--mint); border-radius:12px; color:var(--green) }
+#notice { position:fixed; bottom:145px; left:50%; transform:translateX(-50%); border-radius:16px; background:#223d30; color:white; font-size:14px; padding:9px 16px; pointer-events:none; z-index:4; width:max-content; max-width:90vw }
+#notice:empty { display:none }
+@media(max-height:805px){
+  .inventory { padding:10px 16px 12px }
+  .tabs { margin:8px 0 11px }
+  .basics { margin:9px 0 11px }
+  .pantry .item { min-height:86px }
+}
+@media(max-height:720px){
+  .hero { aspect-ratio:auto; height:clamp(142px,26vh,186px); background-position:center 85% }
+  .hero h1 { font-size:24px; top:32% }
+  .hero .row { padding:8px 12px }
+  .pantry .item { min-height:78px }
+  .item .emoji { font-size:24px }
+  .inventory .primary { min-height:44px; padding:9px }
+  nav { height:58px }
+}
+@media(max-height:610px){
+  .inventory { padding-top:4px }
+  .hero h1 { top:30%; font-size:21px }
+  .pantry .item { min-height:70px; line-height:1.25 }
+  .basics { margin:7px 0 9px }
+  .tabs { margin:4px 0 8px }
+}
+@media(max-width:365px){
+  main { padding:16px 13px 21px }
+  .recipe .open { padding-left:105px; min-height:126px }
+  .recipe img { width:87px }
+  .recipe strong { font-size:16px }
+  .recipe .meta { gap:3px; font-size:11px }
+  .filters { gap:4px }
+  .filters button,.filters select { font-size:12px; padding:7px 8px }
+  .tabs button { font-size:13px }
+  .item { min-height:91px }
+  .ingredients .row { font-size:13px; padding:10px 7px }
+  .hero .row { padding:10px 12px }
+  .bar { padding:14px 13px 0 }
+  footer .row { padding:10px 13px 13px }
+}
+/* Detail panels share the same reading order on both layouts. */
+main.home, main.dish-layout { padding:0 }
+.inventory { padding:20px 19px 24px }
+.detail { padding:19px 19px 0 }
+.detail h2, .method h2 { font-size:18px }
+.detail .meta { margin-bottom:14px }
+.method { padding:20px 19px 24px }
+.missing { margin-top:8px; color:#a44421; font-size:14px }
+.photo-label { position:absolute; left:14px; bottom:38px; padding:3px 9px; background:#1a221acf; color:white; font-size:12px; border-radius:8px }
+.recipe .photo-label { bottom:16px; font-size:11px }
+.action .row { padding:0 }
+.steps h2, .swap h3 { display:flex; align-items:center; gap:7px }
+.steps h2 svg, .swap h3 svg { color:#ed8900; stroke-width:2.5 }
+li { align-items:flex-start; margin:14px 0; color:#394858 }
+li:before { background:#f18a04; color:white; font-weight:700; width:27px; height:27px; line-height:27px }
+.swap { background:#f4f5f4; padding:15px; margin-top:16px; border-radius:16px; color:#354659 }
+.swap button { color:#226846; background:white; border:1px solid #86bea3; padding:6px 10px; font-size:13px; border-radius:8px }
+.swap-card { margin-top:13px; padding:14px; background:white; border-radius:12px; font-size:14px }
+.exchange { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.exchange svg { color:#85919a }
+.exchange span { font-size:13px; background:#ffebed; color:#bd3535; border-radius:20px; padding:5px 10px; font-weight:600 }
+.exchange span:last-child { background:#e6f5e7; color:#247147 }
+.swap dl { margin:12px 0 }
+.swap dt { display:flex; align-items:center; gap:7px; margin:10px 0 3px; font-weight:bold }
+.swap dt svg { color:#ed8900; width:16px; height:16px; stroke-width:2.6 }
+.swap dt:first-child svg { border-radius:50%; padding:2px; background:#419757; color:white }
+.swap dt:nth-of-type(2) svg { color:#2184dc }
+.swap dd { margin:0 0 0 23px; line-height:1.7 }
+.swap p { border-top:1px solid var(--line); color:var(--green); font-size:13px; padding-top:10px }
+.meal>section>header { margin:17px 0 0 }
+.meal h2 { margin:0 }
+@media(max-width:365px){
+  .detail { padding:16px 13px 0 }
+  .method { padding:16px 13px 21px }
+  .swap { padding:12px }
+  .swap-card { padding:10px }
+  .exchange { gap:5px }
+  .exchange span { font-size:12px; padding:4px 7px }
+}
+
+/* At tablet widths the kitchen and the current menu are visible together. */
+@media(min-width:768px){
+  html { scroll-padding:25px }
+  body { background:linear-gradient(#fffdf3bb,#fffdf3dd),url(assets/v2-garden.png) center/cover fixed }
+  #app { width:min(94vw,1230px); max-width:none; background:none; box-shadow:none; padding-bottom:38px }
+  main { padding:0; flex:0 0 auto }
+  .site-head { height:82px; margin-bottom:18px; gap:16px }
+  .site-head .brand { font-size:21px; gap:8px; letter-spacing:-.8px; color:#314932 }
+  .brand-art { width:47px; height:47px; border-radius:50%; background:url(assets/v2-duo.png) 24% 26% / 214% auto; border:2px solid #fff; box-shadow:0 2px 7px #75673c25 }
+  nav { height:auto; gap:10px }
+  nav a { display:flex; gap:7px; align-items:center; justify-content:center; padding:11px 17px; border-radius:30px; font-size:15px; font-weight:600; width:auto; color:#4a574a; white-space:nowrap }
+  nav a[aria-current=page] { background:#2f644e; color:white }
+  nav a:hover:not([aria-current]), .site-head .badge:hover { background:white }
+  nav svg { width:19px; height:19px }
+  nav b { position:static; border:0; padding:1px 6px }
+  .site-head .badge { padding:6px 11px; background:#ffffffbd }
+  .site-head a.badge { color:#39513f; font-weight:700 }
+  .kitchen,.dish-layout,main.meal { display:grid; grid-template-columns:minmax(320px,31%) minmax(0,1fr); gap:clamp(20px,2.5vw,38px); align-items:start }
+  .fridge,.overview,.method,main.meal section,.collection { box-shadow:0 7px 26px #5b492012; background:#fffefa; border-radius:24px; border:1px solid #e7e6d9; min-width:0 }
+  .fridge,.overview { overflow:hidden; padding:0 }
+  .fridge .hero { height:auto; aspect-ratio:16/9; background-position:center }
+  .fridge .hero h1 { top:36%; font-size:clamp(23px,2.1vw,29px) }
+  .inventory { padding:16px 19px 22px }
+  .inventory h2,.meal-summary h2 { font-size:19px }
+  .inventory .tabs { margin:14px 0 16px }
+  .inventory .tabs button { font-size:14px; min-height:40px }
+  .inventory .item { min-height:97px; transition:border-color .18s,transform .18s }
+  .item .emoji { font-size:31px }
+  .inventory .basics { margin:18px 0 0 }
+  .item:hover:not(.staples),.recipe:hover,.dish:hover { border-color:#c4d9b8; box-shadow:0 6px 20px #54392512 }
+  .suggestions { min-width:0; padding-top:3px }
+  .suggestions h1 { font-size:32px; letter-spacing:.02em }
+  .suggestions>p { font-size:14px; margin-top:6px }
+  .filters { margin:19px 0 }
+  .filters button,.filters select { font-size:14px; padding:9px 17px; color:#3c5541 }
+  .filters button:hover:not([aria-pressed=true]) { border-color:#5e885c }
+  .suggestions .stack,.collection .stack { grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.3vw,20px) }
+  .recipe .open { padding:0 0 18px; gap:10px; min-height:0; width:100% }
+  .recipe img { position:static; height:auto; width:100%; aspect-ratio:1.42; border-radius:0 }
+  .recipe .save { background:#fffffff0; border-radius:50%; top:12px; right:12px }
+  .recipe .save:hover { color:var(--red) }
+  .recipe .open strong,.recipe .meta,.recipe .tag { margin-left:16px }
+  .recipe .open strong { font-size:20px; margin-top:4px }
+  .recipe .meta { font-size:13px; margin-top:-6px; margin-bottom:9px }
+  .recipe .pick { bottom:13px; right:14px; transition:transform .18s }
+  .recipe .pick:hover { transform:scale(1.08) }
+  .recipe .photo-label { top:12px; bottom:auto }
+  .meal-summary { margin-top:24px; padding:20px 24px; background:#fffcf2; border:1px solid #eee1c7; border-radius:20px; box-shadow:var(--shadow) }
+  .meal-summary:has(>p) { padding-right:24%; background:linear-gradient(90deg,#fffaee 55%,transparent 96%),url(assets/v2-market.png) right 73%/62% auto no-repeat,#fffaee; min-height:126px; display:flex; justify-content:center; flex-direction:column; gap:8px }
+  .meal-summary .muted { font-size:14px }
+  .meal-summary h2 { display:flex; align-items:center; gap:8px }
+  .meal-summary h2 svg { color:#e28817; width:23px; height:23px }
+  .selected-list { display:flex; gap:10px; margin:9px 0 14px; flex-wrap:wrap }
+  .chosen-dish { display:flex; align-items:center; gap:8px; border-radius:24px; background:white; padding:5px 8px 5px 5px; font-size:14px; border:1px solid var(--line) }
+  .chosen-dish img { width:32px; height:32px; border-radius:50% }
+  .chosen-dish button { padding:4px; color:#6b7066 }
+  .chosen-dish svg { width:16px; height:16px }
+  .dish-layout { grid-template-columns:minmax(324px,37%) minmax(0,1fr); gap:25px; max-width:1140px; margin:0 auto; width:100% }
+  .overview { position:sticky; top:20px }
+  .overview .photo img { height:auto; aspect-ratio:1.68 }
+  .detail { background:#fffefa; margin-top:0; padding:21px 23px 25px }
+  .overview .photo-label { bottom:12px }
+  .detail .action { margin-top:22px }
+  .detail .row .primary { width:auto; flex:1; max-width:68% }
+  .method { padding:25px 28px 28px; background:white }
+  .steps h2 { font-size:21px }
+  .method li { font-size:15px; margin:14px 0; line-height:1.8 }
+  .method .review-box,.method .nutrition-box,.method .swap { margin-top:20px; padding:18px 20px }
+  .method .swap-card { padding:16px 18px }
+  .method .swap dd { font-size:15px }
+  .banner { height:118px; padding:0; display:grid; place-items:center; border-radius:21px; background-position:center 47%; margin-bottom:22px }
+  .banner h1 { margin:0; font-size:30px }
+  main.meal { grid-template-columns:1fr 1fr; gap:24px }
+  main.meal section,.collection { padding:24px }
+  .meal>section>header { margin:0 }
+  .meal .dish img { width:90px; height:70px }
+  .meal .dish .open { font-size:17px }
+  .meal .action { margin:20px 0 6px }
+  .meal.no-dishes { grid-template-columns:1fr }
+  .empty { max-width:470px; margin:16px auto }
+  .collection-title { padding:0; margin:0 0 18px }
+  #notice { bottom:36px }
+}
+@media(min-width:768px) and (max-width:1050px){
+  .site-head { margin-bottom:10px; gap:6px }
+  .site-head .brand { font-size:17px }
+  .brand-art { width:36px; height:36px }
+  nav { gap:2px }
+  nav a { padding:9px 11px; font-size:14px }
+  .site-head .badge { padding:5px 7px }
+  .kitchen,.dish-layout { grid-template-columns:310px minmax(0,1fr); gap:17px }
+  .inventory,.detail,.method,main.meal section { padding:16px }
+  .inventory .tabs button { font-size:13px }
+  .suggestions h1 { font-size:26px }
+  .filters button,.filters select { padding:7px 10px; font-size:13px }
+  .suggestions .stack { grid-template-columns:1fr; gap:11px }
+  .suggestions .recipe .open { padding:12px 8px 12px 126px; gap:5px; min-height:123px }
+  .suggestions .recipe .open strong,.suggestions .recipe .meta,.suggestions .recipe .tag { margin-left:0; margin-top:0 }
+  .suggestions .recipe img { position:absolute; inset:9px; width:105px; height:calc(100% - 18px); border-radius:15px }
+  .suggestions .recipe .save { top:5px; right:6px }
+  .meal-summary { margin-top:12px; padding:14px 16px }
+  .meal-summary:has(>p) { min-height:95px; padding-right:20% }
+  .meal .dish img { width:60px; height:60px }
+  .meal .dish .open { font-size:15px }
+  .method .review-box,.method .nutrition-box,.method .swap { padding:14px }
+  .detail .action .row .primary { font-size:14px }
+}
+@media(max-height:675px) and (min-width:768px){ .overview { position:static } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<div id="notice" role="status"></div>
+<script>
+'use strict';
+
+const icons = {
+  home:'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16H5Zm0-11h14M9 6v1m0 6v3',
+  ideas:'M6 14a5 5 0 0 1 1-10 6 6 0 0 1 10 0 5 5 0 0 1 1 10v7H6Zm0 3h12m-8-4L9 9m5 4 1-4',
+  meal:'M2 9h20l-3 11H5ZM7 9l4-6m6 6-4-6m-3 10v3m4-3v3',
+  heart:'M12 21C5 16 2 12 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 4-3 8-10 13Z',
+  check:'M4 12l5 5L20 6', plus:'M12 5v14M5 12h14', minus:'M5 12h14',
+  close:'M6 6l12 12M6 18 18 6', back:'M20 12H4m7-7-7 7 7 7',
+  clock:'M12 2a10 10 0 1 0 .01 0M12 7v5l3 2',
+  reset:'M4 4v6h6M4 10a8.5 8.5 0 1 1 0 6',
+  edit:'M4 20l1-5L17 3a3 3 0 0 1 4 4L9 19Zm10-14 4 4',
+  flash:'M14 2 4 14h7l-1 8 10-12h-7Z',
+  leaf:'M20 3C14 6 6 2 4 12c-1 8 9 11 14 5 3-4 2-10 2-14ZM3 21 15 9',
+  spark:'m10 4 2.2 6L18 12l-5.8 2L10 20l-2-6-6-2 6-2ZM19 2v6m-3-3h6m-2 12v4m-2-2h4',
+  download:'M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6',
+  swap:'M3 7h17l-4-4M21 17H4l4 4',
+  arrow:'M3 12h18m-6-6 6 6-6 6',
+  steps:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
+  bulb:'M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7Z',
+  info:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20ZM12 11v6m0-10v.3',
+  link:'M7 17 18 6M8 6h10v10'
+};
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+}
+const menus = [
+  { label:'下班快手菜', icon:'flash', stock:{鸡蛋:3,番茄:2,青椒:1,熟米饭:300,小葱:1}, ids:['tomato','pepper','rice'] },
+  { label:'冰箱清库存', icon:'leaf', stock:{青菜:150,嫩豆腐:200,鲜香菇:100,胡萝卜:1,猪里脊:200,生抽:10}, ids:['tofu','greens','pork'] }
+];
+const supplies = ['食用油','盐','清水'];
+const food = {
+  鸡蛋:['🥚','个','蛋品'],番茄:['🍅','个'],青椒:['🫑','个'],熟米饭:['🍚','g','主食'],小葱:['🌱','根'],
+  青菜:['🥬','g'],嫩豆腐:['🍲','g','豆制品'],鲜香菇:['🍄','g'],胡萝卜:['🥕','根'],猪里脊:['🥩','g','肉类'],生抽:['🍶','mL','调料'],
+  蒜:['🧄','瓣'],白菜:['🥬','g'],食用油:['','mL'],盐:['','g'],清水:['','mL']
+};
+const recipes = {
+  tomato:{name:'番茄滑蛋',alias:'金玉满堂',time:12,level:'新手友好',needs:{番茄:2,鸡蛋:2,食用油:15,盐:2},steps:[
+    '番茄切小块，鸡蛋加 1g 盐打散。','中火热油 10mL，倒入蛋液，轻推约 40 秒，凝成嫩块后盛出。','用余下的油炒番茄，加剩余盐，中火煮 3 分钟至出汁。','倒回鸡蛋，轻翻约 1 分钟，至蛋液完全凝固。']},
+  pepper:{name:'青椒炒蛋',alias:'翠玉抱金',time:15,level:'新手友好',needs:{青椒:1,鸡蛋:2,食用油:15,盐:2},steps:[
+    '青椒去籽切丝，鸡蛋加 1g 盐打散。','中火热油 10mL，炒蛋约 40 秒，凝成嫩块后盛出。','用余下的油大火炒青椒 2 分钟，炒至断生。','加入鸡蛋与剩余盐，翻炒 1 分钟至鸡蛋全熟。']},
+  rice:{name:'葱香蛋炒饭',alias:'金粒飘香',time:16,level:'家常菜',needs:{熟米饭:300,鸡蛋:1,小葱:1,食用油:10,盐:2},steps:[
+    '米饭拨松，葱白与葱绿分开切末，鸡蛋打散。','中火热油，炒香葱白，倒入蛋液炒至凝固。','加米饭转中大火翻炒 3～5 分钟，压散饭团至整锅热透。','加盐和葱绿，翻匀 20 秒出锅。']},
+  tofu:{name:'白菜豆腐汤',alias:'白玉清汤',time:15,level:'新手友好',needs:{白菜:100,嫩豆腐:200,清水:600,盐:2},steps:[
+    '白菜梗切条、叶切片，豆腐切小块。','水烧开，放入白菜梗，中火煮 3 分钟。','加豆腐和白菜叶，小火煮 4 分钟至菜梗软嫩。','加盐轻轻搅匀，盛入汤碗。']},
+  greens:{name:'香菇炒青菜',alias:'林间翡翠',time:12,level:'新手友好',needs:{青菜:80,鲜香菇:100,食用油:10,盐:2},steps:[
+    '香菇去硬蒂切片，青菜梗叶分开切段。','中火热油，炒香菇 4～5 分钟至熟软。','转大火，先炒菜梗 1 分钟，再下菜叶炒约 40 秒。','菜叶断生后加盐，快速翻匀出锅。']},
+  pork:{name:'胡萝卜炒肉',alias:'橙霞肉丝',time:18,level:'家常菜',needs:{胡萝卜:1,猪里脊:200,生抽:10,食用油:15},steps:[
+    '胡萝卜切细丝，里脊切丝，加生抽拌匀腌 5 分钟。','中大火热油 10mL，肉丝炒散约 3 分钟至变色，盛出。','余下的油炒胡萝卜丝 3 分钟至软。','倒回肉丝再炒约 2 分钟，确认肉丝中心熟透后出锅。']}
+};
+const alternatives = {
+  tomato: {
+    from:'鸡蛋', to:'嫩豆腐', amount:200, name:'番茄豆腐', alias:'红玉白方', time:14,
+    reason:'嫩豆腐和鸡蛋一样柔软，能吸收番茄的汤汁。',
+    adjust:'先把番茄炒出汁，再放入豆腐小火焖煮，轻推防碎。',
+    flavor:'少了蛋香，豆香和番茄的酸甜更突出。',
+    steps:['番茄切小块，嫩豆腐切成约 2 厘米的方块。','中火热油，放入番茄和盐，炒约 3 分钟至出汁。','放入豆腐，小火焖煮约 5 分钟，轻推入味。','待豆腐完全热透，稍稍收汁即可出锅。']
+  },
+  pepper: {
+    from:'鸡蛋', to:'猪里脊', amount:150, name:'青椒肉丝', alias:'翠玉银丝', time:18,
+    reason:'里脊肉切丝后容易熟，和青椒丝能均匀混合。',
+    adjust:'肉丝先炒至变色盛出，青椒断生后回锅炒熟。',
+    flavor:'口感更紧实，肉香衬出青椒的清甜。',
+    steps:['青椒去籽切丝，里脊切细丝，拌入一半盐。','中火热油 10mL，肉丝炒散至变色盛出。','余下 5mL 油大火炒青椒约 2 分钟。','倒回肉丝，加剩余盐，炒至肉丝中心完全熟透。']
+  },
+  rice: {
+    from:'小葱', to:'青椒', amount:1, name:'青椒蛋炒饭', alias:'翡翠金粒', time:18,
+    reason:'青椒切丁能给米饭增添清香和脆感。',
+    adjust:'青椒丁先炒去水汽，最后与米饭和炒蛋拌匀。',
+    flavor:'葱香变为清爽的椒香，吃起来更脆。',
+    steps:['米饭拨松，青椒去籽切丁，鸡蛋打散。','中火热油，蛋液炒至凝固盛出。','青椒丁炒至断生，加米饭翻炒 3～5 分钟至热透。','倒回鸡蛋，加入盐，翻匀至鸡蛋全熟。']
+  },
+  tofu: {
+    from:'白菜', to:'青菜', amount:120, name:'青菜豆腐汤', alias:'一碗春色', time:12,
+    reason:'青菜清甜、易熟，和嫩豆腐一起煮能保留清爽的汤底。',
+    adjust:'先煮豆腐，青菜梗煮 1 分钟，最后加菜叶煮约 40 秒。',
+    flavor:'菜梗更脆，汤里多一丝鲜绿叶菜的清香。',
+    steps:['青菜洗净，梗叶分开切段，豆腐切小块。','水烧开，放入豆腐，小火煮 3 分钟。','放青菜梗煮 1 分钟，再放菜叶煮约 40 秒至断生。','加盐轻轻搅匀，盛入汤碗。']
+  },
+  greens: {
+    from:'鲜香菇', to:'蒜', amount:2, name:'蒜蓉青菜', alias:'碧玉飘香', time:8,
+    reason:'蒜末用量少，热油激出的香气可以给青菜提味。',
+    adjust:'小火煸香蒜末，随后转大火快炒，省去炒香菇的时间。',
+    flavor:'蒜香更鲜明，少了菌菇的鲜味和厚实口感。',
+    steps:['蒜切末，青菜洗净，梗叶分开切段。','小火热油，蒜末炒约 15 秒至出香。','转大火，先炒梗约 1 分钟，再下叶片炒至断生。','加盐快速翻匀，趁热装盘。']
+  },
+  pork: {
+    from:'猪里脊', to:'鲜香菇', amount:100, name:'胡萝卜炒香菇', alias:'橙香山珍', time:13,
+    reason:'香菇的鲜味和弹性适合搭配胡萝卜丝。',
+    adjust:'省去腌肉，香菇切片先炒熟，再和胡萝卜一起调味。',
+    flavor:'肉香换成菌菇的鲜香，胡萝卜的甜味更明显。',
+    steps:['胡萝卜切丝，香菇去硬蒂切片。','中火热油，香菇片翻炒约 5 分钟至熟软。','加胡萝卜丝，翻炒约 3 分钟至软。','淋入生抽，炒匀后出锅。']
+  }
+};
+function recipe(id, draft=plan()) {
+  const original = recipes[id];
+  if(!draft.swaps.includes(id)) return original;
+  const {from,to,amount,name,alias,time,steps} = alternatives[id];
+  const needs = {...original.needs};
+  delete needs[from];
+  needs[to] = amount;
+  return {name,alias,time,steps,needs,level:original.level};
+}
+const app = document.querySelector('#app');
+const sheet = document.querySelector('#sheet');
+const notice = document.querySelector('#notice');
+const storageKey = 'aiRecipeCraft.t02.preview.1';
+function fresh() {
+  return {group:0, favorites:[], reviews:{}, plans:menus.map(menu=>({stock:{...menu.stock},ids:[],swaps:[],edits:{}}))};
+}
+let state = fresh();
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (saved && menus[saved.group] && Array.isArray(saved.favorites) && saved.plans.length === menus.length) {
+    state = fresh();
+    state.group = Number(saved.group);
+    state.favorites = Object.keys(recipes).filter(id=>saved.favorites.includes(id));
+    for (const [key, review] of Object.entries(saved.reviews || {})) {
+      if (!key.includes(':') || typeof review?.note !== 'string') continue;
+      if (!Number.isInteger(review.score) || review.score<0 || review.score>5) continue;
+      state.reviews[key] = {score:review.score, note:review.note.slice(0,300)};
+    }
+    for (const [index, plan] of state.plans.entries()) {
+      const record = saved.plans[index];
+      for(const name of Object.keys(plan.stock)) {
+        if(Number.isInteger(record.stock[name]) && record.stock[name]>=0) plan.stock[name] = record.stock[name];
+      }
+      plan.ids = menus[index].ids.filter(id=>record.ids.includes(id));
+      // The first prototype stored a single substitution for the tofu soup.
+      const swaps = Array.isArray(record.swaps) ? record.swaps : record.swapped === true ? ['tofu'] : [];
+      plan.swaps = menus[index].ids.filter(id=>swaps.includes(id));
+      for (const [name, edit] of Object.entries(record.edits)) {
+        if (Object.hasOwn(food,name) && Number.isInteger(edit.amount) && edit.amount>0 && typeof edit.note==='string') {
+          plan.edits[name] = {amount:edit.amount,note:edit.note,checked:!!edit.checked};
+        }
+      }
+    }
+  }
+} catch { state = fresh(); }
+let filter = 0;
+let order = 'default';
+const plan = () => state.plans[state.group];
+
+const quantity = (name,n)=>`${n}${food[name][1]}`;
+const photo = id=>`<img src="assets/v2-dish-${id}.png" alt="">`;
+const badge = '<span class="badge">静态预览 · 预置菜谱</span>';
+let timer;
+function toast(text) {
+  clearTimeout(timer);
+  notice.textContent = text;
+  timer = setTimeout(()=>notice.textContent='',2100);
+}
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify(state)); }
+  catch { toast('本次更改仅在当前页面有效'); }
+}
+function shopping(draft=plan(), ids=draft.ids) {
+  const totals = {};
+  for (const id of ids) {
+    for (const [name,amount] of Object.entries(recipe(id,draft).needs)) {
+      if(!supplies.includes(name)) totals[name] = (totals[name] || 0) + amount;
+    }
+  }
+  const gaps = {};
+  for (const [name,needed] of Object.entries(totals)) {
+    const available = draft.stock[name] || 0;
+    if(needed>available) gaps[name] = {needed,available,missing:needed-available};
+  }
+  return gaps;
+}
+function shortage(gaps) {
+  const names = Object.keys(gaps);
+  if(names.length===0) return '食材齐全';
+  if(names.length>1) return `还缺 ${names.length} 种食材`;
+  const name = names[0];
+  return `还缺${name} ${quantity(name,gaps[name].missing)}`;
+}
+function tag(gaps) {
+  const lack = Object.keys(gaps).length>0;
+  return `<span class="tag ${lack?'warn':''}">${lack?'':icon('check')}${shortage(gaps)}</span>`;
+}
+function favorite(id, dish) {
+  const active = state.favorites.includes(id);
+  return `<button class="save" data-do="favorite" data-id="${id}" aria-label="收藏${dish.name}" aria-pressed="${active}">${icon('heart')}</button>`;
+}
+const desktop = window.matchMedia('(min-width: 768px)');
+const originalLink = `<a class="badge" href="https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22" target="_blank" rel="noopener">原版 ${icon('link')}</a>`;
+function navigation(page,action='') {
+  if(desktop.matches) return '';
+  const tabs = [['home','冰箱'],['ideas','推荐'],['meal','本餐'],['heart','收藏']];
+  return `<footer>${action}<nav aria-label="主导航">${tabs.map(([key,title])=>
+    `<a href="#${key}" ${page===key?'aria-current="page"':''}>${icon(key)}${title}${key==='meal'&&plan().ids.length?`<b>${plan().ids.length}</b>`:''}</a>`).join('')}</nav></footer>`;
+}
+function desktopHeader(page) {
+  const tabs = [['home','我的厨房'],['meal','本餐清单'],['heart','我的收藏']];
+  const active = page==='ideas'?'home':page;
+  return `<header class="site-head">
+    <a class="brand" href="#home"><span class="brand-art"></span>AIRecipeCraft</a>
+    <nav aria-label="主导航">${tabs.map(([key,title])=>`<a href="#${key}" ${active===key?'aria-current="page"':''}>${icon(key)}${title}${key==='meal'&&plan().ids.length?`<b>${plan().ids.length}</b>`:''}</a>`).join('')}</nav>
+    <div class="row">${badge}${originalLink}</div>
+  </header>`;
+}
+function mealSummary() {
+  const selected = plan().ids;
+  const list = selected.map(id=>`<span class="chosen-dish">${photo(id)}${recipe(id).name}<button data-do="pick" data-id="${id}" aria-label="移除${recipe(id).name}">${icon('close')}</button></span>`);
+  return `<section class="meal-summary">
+    <header><h2>${icon('meal')} 本餐菜单${selected.length?` · ${selected.length} 道`:''}</h2>
+    ${selected.length?`<button class="link" data-do="meal">查看购物清单 ${icon('link')}</button>`:''}</header>
+    ${selected.length?`<div class="selected-list">${list.join('')}</div>
+      <div aria-live="polite">${tag(shopping())}</div>`:
+      '<p class="muted">点菜谱右下角的 ＋，合并计算这顿饭还缺什么。</p>'}
+  </section>`;
+}
+function kitchen() {
+  return `<main class="kitchen"><aside class="fridge panel">${pantry()}</aside>
+    <section class="suggestions">${recommendations()}${mealSummary()}</section></main>`;
+}
+function home() {
+  return `<main class="home">${pantry()}</main>${navigation('home')}`;
+}
+function pantry() {
+  const stock = plan().stock;
+  const count = Object.values(stock).filter(n=>n>0).length;
+  return `<div class="hero">
+    ${desktop.matches?'':`<div class="row">${badge}${originalLink}</div>`}
+    <h1>冰箱里有啥做啥</h1>
+  </div>
+  <div class="inventory">
+    <header><h2>我的冰箱 <small>· ${count} 种食材</small></h2><button class="link" data-do="reset">${icon('reset')}重置示例</button></header>
+    <div class="tabs">${menus.map((menu,i)=>`<button data-do="group" data-id="${i}" aria-pressed="${state.group===i}">${icon(menu.icon)}${menu.label}</button>`).join('')}</div>
+    <div class="pantry">${Object.entries(stock).map(([name,n])=>`<button class="item ${n?'':'none'}" data-do="stock" data-id="${name}">${icon('edit')}<span class="emoji" aria-hidden="true">${food[name][0]}</span>${name}<small>${quantity(name,n)}</small></button>`).join('')}
+      ${state.group===0?`<div class="item staples"><span class="emoji">🧂</span>油、盐、水<small>家里常备</small></div>`:''}
+    </div>
+    <div class="basics">${icon('check')}${state.group===0?'点食材改用量，按 2 人份推荐':'2 人份 · 家里常备食用油、盐和清水'}</div>
+    ${desktop.matches?'':`<button class="primary" data-do="ideas">${icon('spark')}看看能做什么</button>`}
+  </div>`;
+}
+function mealBar() {
+  const n = plan().ids.length;
+  if(!n) return '';
+  return `<div class="row"><div aria-live="polite"><strong>本餐已选 ${n} 道</strong><small>${shortage(shopping())}</small></div>
+    <button class="primary" data-do="meal">${icon('meal')}查看本餐</button></div>`;
+}
+function recipeCard(id,from) {
+  const index = menus.findIndex(menu=>menu.ids.includes(id));
+  const draft = state.plans[index];
+  const dish = recipe(id,draft);
+  const picked = draft.ids.includes(id);
+  const gaps = shopping(draft,[id]);
+  return `<article class="recipe panel">
+    <button class="open" data-do="detail" data-id="${id}">${photo(id)}${draft.swaps.includes(id)?'<span class="photo-label">原菜示意图</span>':''}<strong>${dish.name}</strong>
+      <div class="meta">${icon('clock')}${dish.time} 分钟 · ${dish.level}</div>
+      ${from==='heart'?`<span class="tag">${menus[index].label}</span>`:tag(gaps)}
+    </button>
+    ${favorite(id,dish)}
+    ${from==='heart'?'':`<button class="round pick" data-do="pick" data-id="${id}" aria-label="${dish.name}加入本餐" aria-pressed="${picked}">${icon(picked?'check':'plus')}</button>`}
+  </article>`;
+}
+function ideas() {
+  return `<div class="bar"><span class="brand">${icon('leaf')} AIRecipeCraft</span>${badge}</div>
+    <main>${recommendations()}</main>${navigation('ideas',mealBar())}`;
+}
+function recommendations() {
+  const menu = menus[state.group];
+  const shown = menu.ids.filter(id=>!filter||recipe(id).time<=filter);
+  if(order==='time') shown.sort((a,b)=>recipe(a).time-recipe(b).time);
+  if(order==='lack') shown.sort((a,b)=>Object.keys(shopping(plan(),[a])).length-Object.keys(shopping(plan(),[b])).length);
+  const options = [['default','默认排序'],['time','最快做好'],['lack','最少补买']];
+  return `<header><h1>今天吃什么？</h1>${desktop.matches?'':`<button class="link" data-do="home">${icon('swap')}换食材</button>`}</header>
+      <p class="muted">${menu.label} · 2 人份 · ${shown.length} 道推荐</p>
+      <div class="filters">${[0,10,15].map(n=>`<button data-do="time" data-id="${n}" aria-pressed="${n===filter}">${n?n+' 分钟内':'全部'}</button>`).join('')}
+      <select id="order" aria-label="菜谱排序">${options.map(([value,name])=>`<option value="${value}" ${value===order?'selected':''}>${name}</option>`).join('')}</select></div>
+      ${shown.length?`<div class="stack">${shown.map(id=>recipeCard(id,'ideas')).join('')}</div>`:
+        `<div class="empty"><img src="assets/v2-duo.png" alt=""><h3>暂时没有 ${filter} 分钟内的菜谱</h3><small>试试放宽时间，看看其他做法。</small><br><button data-do="time" data-id="0">${icon('reset')}重置筛选</button></div>`}
+    `;
+}
+function swapCard(id) {
+  const draft = plan();
+  const alt = alternatives[id];
+  const applied = draft.swaps.includes(id);
+  const inPlan = draft.ids.includes(id);
+  const need = recipes[id].needs[alt.from];
+  const trial = applied ? draft : {...draft,swaps:[...draft.swaps,id]};
+  const ids = inPlan ? draft.ids : [...draft.ids,id];
+  const gap = shopping(trial,ids)[alt.to];
+  const impact = gap ? `还需购买${alt.to} ${quantity(alt.to,gap.missing)}` : `${alt.to}库存够用`;
+  const scope = inPlan ? '本餐合计' : draft.ids.length ? '加入本餐后' : '单做这道菜';
+  return `<section class="swap" id="substitution" tabindex="-1">
+    <header><h3>${icon('bulb')}智能替代方案</h3>
+      <button data-do="swap" data-id="${id}" aria-pressed="${applied}">${applied?'撤销替代':'采纳替代'}</button></header>
+    <div class="swap-card">
+      <div class="exchange"><span>${alt.from} ${quantity(alt.from,need)}</span>${icon('arrow')}<span>${alt.to} ${quantity(alt.to,alt.amount)}</span></div>
+      <dl>
+        <dt>${icon('check')}推荐理由</dt><dd>${alt.reason}</dd>
+        <dt>${icon('swap')}步骤调整</dt><dd>${alt.adjust}</dd>
+        <dt>${icon('info')}口味影响</dt><dd>${alt.flavor}</dd>
+      </dl>
+      <p>${applied?'已采纳':'采纳后'} · ${scope}，${impact}</p>
+    </div>
+  </section>`;
+}
+function detail(id) {
+  const draft = plan();
+  const dish = recipe(id);
+  const picked = draft.ids.includes(id);
+  const gaps = shopping(draft,[id]);
+  const amounts = Object.entries(dish.needs).map(([name,n])=>{
+    const lack = gaps[name];
+    return `<div class="row ${lack?'warn':''}"><span>${name}</span><b>${quantity(name,n)}</b></div>`;
+  });
+  const missing = Object.entries(gaps).map(([name,gap])=>`${name} ${quantity(name,gap.missing)}`);
+  const photoLabel = draft.swaps.includes(id)?'<span class="photo-label">原菜示意图</span>':'';
+  const action = `<div class="action">${picked?`<div class="row"><button class="link" data-do="pick" data-id="${id}">${icon('minus')}移出本餐</button><button class="primary" data-do="meal">${icon('meal')}查看本餐 · ${draft.ids.length} 道</button></div>`:
+    `<button class="primary" data-do="pick" data-id="${id}">${icon('plus')}加入本餐</button>`}</div>`;
+  return `<main class="dish-layout">
+    <section class="overview">
+      <div class="photo">${photo(id)}${photoLabel}<div class="bar"><button class="round" data-do="back" aria-label="返回">${icon('back')}</button>${desktop.matches?'':badge}
+        ${favorite(id,dish)}</div></div>
+      <div class="detail">
+        <header><h1>${dish.name}</h1>${tag(gaps)}</header>
+        <div class="meta">${dish.alias} · ${icon('clock')}${dish.time} 分钟 · 2 人份 · ${dish.level}</div>
+        <header><h2>所需食材</h2><button class="link" data-do="see-swap">${icon('swap')}${draft.swaps.includes(id)?'已采纳替代':'查看替代方案'}</button></header>
+        <div class="ingredients">${amounts.join('')}</div>
+        ${missing.length?`<p class="missing">还需补买 ${missing.join('、')}</p>`:''}
+        ${desktop.matches?action:''}
+      </div>
+    </section>
+    <div class="method">
+      <section class="steps"><h2>${icon('steps')}烹饪步骤</h2>
+        <ol>${dish.steps.map(step=>`<li>${step}</li>`).join('')}</ol>
+      </section>
+      ${reviewBox(id,dish)}
+      ${nutritionBox(id,dish)}
+      ${swapCard(id)}
+    </div>
+  </main>${desktop.matches?'':`<footer>${action}</footer>`}`;
+}
+function reviewBox(id,dish) {
+  const review = state.reviews[`${id}:${dish.name}`];
+  const score = review?.score || 0;
+  const stars = score ? `<p class="score" aria-label="${score} 星">${'★'.repeat(score)}${'☆'.repeat(5-score)}</p>` : '';
+  const note = review?.note ? `<p>${escapeText(review.note)}</p>` : '';
+  return `<section class="review-box">
+    <div class="row"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6 2 1 6 1 11c0 3 1.4 5 3.6 6.7L2 22l7-2.2c1 .2 2 .2 3 .2 6 0 11-4 11-9S18 2 12 2Z"/></svg>我的评价</h3>
+      <button data-do="review" data-id="${id}">${icon('edit')}${review?'修改评价':'添加评价'}</button>
+    </div>
+    ${stars}${note}
+    ${review?'':'<p class="muted">做过这道菜后，给它打个分，记下烹饪心得吧。</p>'}
+  </section>`;
+}
+function editReview(id) {
+  const dish = recipe(id);
+  const key = `${id}:${dish.name}`;
+  const review = state.reviews[key];
+  const stars = [1,2,3,4,5].map(n=>`<label>
+    <input type="radio" name="score" aria-label="${n} 星" value="${n}" ${review?.score===n?'checked':''}>
+    <span aria-hidden="true">★</span></label>`).join('');
+  popup(`${dish.name} · 我的评价`,
+    `<fieldset class="rating"><legend>评分</legend><div class="row">${stars}</div></fieldset>
+    <label for="review-note">烹饪心得</label>
+    <textarea id="review-note" name="note" maxlength="300" rows="3" placeholder="例如，下次少放一点盐">${escapeText(review?.note||'')}</textarea>`,
+    '保存评价', fields=>{
+      state.reviews[key] = {score:Number(fields.get('score')), note:fields.get('note').trim()};
+      save();
+      render();
+    });
+  const form = sheet.querySelector('form');
+  const submit = form.querySelector('[type=submit]');
+  function checkReview() {
+    submit.disabled = !form.elements.score.value && !form.elements.note.value.trim();
+  }
+  form.addEventListener('input',checkReview);
+  checkReview();
+}
+// Values are fixed per serving for the two-person demo recipes.
+const nutritionExamples = {
+  番茄滑蛋: {kcal:155, nutrients:['蛋白质','脂肪','维生素 C'], advice:'搭配杂粮饭', allergen:'含鸡蛋'},
+  青椒炒蛋: {kcal:145, nutrients:['蛋白质','脂肪','维生素 C'], advice:'搭配全谷主食', allergen:'含鸡蛋'},
+  葱香蛋炒饭: {kcal:260, nutrients:['碳水化合物','蛋白质','脂肪'], advice:'搭配时蔬', allergen:'含鸡蛋'},
+  白菜豆腐汤: {kcal:65, nutrients:['蛋白质','膳食纤维','钙'], advice:'搭配主食', allergen:'含大豆'},
+  香菇炒青菜: {kcal:65, nutrients:['膳食纤维','维生素 C'], advice:'搭配豆腐或瘦肉'},
+  胡萝卜炒肉: {kcal:205, nutrients:['蛋白质','胡萝卜素','脂肪'], advice:'生抽调味，少加盐', allergen:'生抽可能含大豆、小麦'},
+  番茄豆腐: {kcal:145, nutrients:['蛋白质','维生素 C','钙'], advice:'搭配杂粮饭', allergen:'含大豆'},
+  青椒肉丝: {kcal:175, nutrients:['蛋白质','脂肪','维生素 C'], advice:'搭配全谷主食'},
+  青椒蛋炒饭: {kcal:265, nutrients:['碳水化合物','蛋白质','维生素 C'], advice:'搭配清汤', allergen:'含鸡蛋'},
+  青菜豆腐汤: {kcal:65, nutrients:['蛋白质','膳食纤维','钙'], advice:'搭配主食', allergen:'含大豆'},
+  蒜蓉青菜: {kcal:50, nutrients:['膳食纤维','维生素 C'], advice:'搭配豆腐或瘦肉'},
+  胡萝卜炒香菇: {kcal:100, nutrients:['胡萝卜素','膳食纤维'], advice:'生抽调味，少加盐', allergen:'生抽可能含大豆、小麦'}
+};
+function nutritionBox(id,dish) {
+  const info = nutritionExamples[dish.name];
+  const ingredients = info?.nutrients.map(name=>`<span>${name}</span>`).join('');
+  const allergen = info?.allergen ? `<span class="allergen">${info.allergen}</span>` : '请核对食材与调料标签';
+  return `<section class="nutrition-box">
+    <div class="row"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1a11 11 0 1 0 8 19L11 12ZM13 1v10h10A11 11 0 0 0 13 1m1 12 7 6a11 11 0 0 0 2-6Z"/></svg>营养分析</h3><small>每人份 · 示例数据</small></div>
+    <dl>
+      <dt>热量估算</dt><dd><strong>${info ? `约 ${info.kcal} 千卡` : '待核对'}</strong></dd>
+      <dt>营养成分</dt><dd>${ingredients || '待核对'}</dd>
+      <dt>饮食建议</dt><dd>${info ? `<span class="advice">${info.advice}</span>` : '待核对'}</dd>
+      <dt>过敏提示</dt><dd>${allergen}</dd>
+    </dl>
+  </section>`;
+}
+function favorites() {
+  const cards = state.favorites.map(id=>recipeCard(id,'heart'));
+  return `<div class="bar collection-title"><h1>我的收藏</h1>${desktop.matches?'':badge}</div><main class="collection">
+    ${cards.length?`<p class="muted">${cards.length} 道菜 · 打开菜谱时同步切换到对应冰箱</p><div class="stack">${cards.join('')}</div>`:
+      `<div class="empty"><img src="assets/v2-supper.png" alt=""><h3>还没收藏喜欢的菜</h3><small>点一下菜谱上的爱心，就能留在这里。</small><br><button data-do="ideas">浏览推荐菜谱</button></div>`}
+  </main>${navigation('heart')}`;
+}
+function escapeText(value) {
+  return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+function purchase(name,gap) {
+  const edit = plan().edits[name] || {note:'',amount:gap.missing};
+  return `<div class="buy"><input type="checkbox" data-check="${name}" aria-label="已买${name}" ${edit.checked?'checked':''}>
+    <div class="desc"><strong>${name}</strong><small>需 ${quantity(name,gap.needed)} · 已有 ${quantity(name,gap.available)}</small>
+    ${edit.amount!==gap.missing?`<small>计算缺口 ${quantity(name,gap.missing)}</small>`:''}
+    ${edit.note?`<small>${escapeText(edit.note)}</small>`:''}</div>
+    <button data-do="edit" data-id="${name}" aria-label="编辑${name}采购量和备注">${quantity(name,edit.amount)} ${icon('edit')}</button></div>`;
+}
+function meal() {
+  const ids = plan().ids;
+  const gaps = shopping();
+  const names = Object.keys(gaps);
+  const dishes = ids.map(id=>{
+    const dish = recipe(id);
+    const label = Object.entries(dish.needs).filter(([name])=>!supplies.includes(name)).map(([name,n])=>`${name} ${quantity(name,n)}`).join(' · ');
+    return `<article class="panel dish"><button class="open" data-do="detail" data-id="${id}">${photo(id)}<span>${dish.name}<small>${label}</small></span></button>
+      <button class="round" data-do="pick" data-id="${id}" aria-label="移除${dish.name}">${icon('close')}</button></article>`;
+  });
+  const groups = new Map();
+  for(const name of names) {
+    const area = food[name][2]||'蔬菜';
+    if(!groups.has(area)) groups.set(area,[]);
+    groups.get(area).push(purchase(name,gaps[name]));
+  }
+  const exportButton = names.length?`<div class="action"><button class="primary" data-do="export">${icon('download')}导出购物清单</button></div>`:'';
+  const shoppingPanel = `<section class="purchases"><header><h2>购物清单</h2>${tag(gaps)}</header>
+    ${names.length?`<div class="stack">${Array.from(groups,([area,items])=>`<small>${area}区</small>${items.join('')}`).join('')}</div><p class="muted">已合并用量并扣除库存，点数量可以修改或备注。</p>`:
+    '<div class="empty"><h3>食材齐全，可以开做啦！</h3><small>这顿饭不用再买食材。</small></div>'}
+    <button class="link" data-do="clear" style="margin-top:14px">清空本餐</button>
+    ${desktop.matches?exportButton:''}</section>`;
+  return `<div class="banner">${desktop.matches?'':`<div class="row">${badge}</div>`}<h1>本餐清单</h1></div>
+    <main class="meal ${ids.length?'':'no-dishes'}"><section><header><h2>已选 ${ids.length} 道菜</h2><button class="link" data-do="ideas">${icon('plus')}继续选菜</button></header>
+    ${ids.length?`<div class="stack">${dishes.join('')}</div>`:
+      `<div class="empty"><img src="assets/v2-duo.png" alt=""><h3>今天想吃哪几道？</h3><small>选好菜，就能算出还要买什么。</small><br><button data-do="ideas">去选菜</button></div>`}
+    </section>${ids.length?shoppingPanel:''}</main>${navigation('meal',exportButton)}`;
+}
+function popup(title,body,confirmText,accept) {
+  sheet.innerHTML = `<form><h2 id="sheet-title">${title}</h2>${body}<div class="row actions"><button class="secondary" type="button" id="cancel">取消</button><button class="primary" type="submit">${confirmText}</button></div></form>`;
+  sheet.querySelector('#cancel').onclick = ()=>sheet.close();
+  sheet.querySelector('form').onsubmit = event=>{
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    sheet.close();
+    accept(fields);
+  };
+  sheet.showModal();
+}
+function changeMeal(change) {
+  const draft = JSON.parse(JSON.stringify(plan()));
+  const oldGaps = shopping();
+  change(draft);
+  const gaps = shopping(draft);
+  const affected = Object.keys(draft.edits).filter(name=>oldGaps[name]?.missing!==gaps[name]?.missing);
+  function apply() {
+    for(const name of affected) delete draft.edits[name];
+    state.plans[state.group] = draft;
+    save();
+    render();
+  }
+  if(!affected.length) return apply();
+  const impacts = affected.map(name=>`${name}将${gaps[name]?'改为 '+quantity(name,gaps[name].missing):'移出清单'}`);
+  popup('重新计算购物清单？',`<p>${impacts.join('，')}。这些食材的手动用量、勾选和备注会一并清除。</p>`,'确认更新',apply);
+}
+function editAmount(name,stockMode) {
+  const unit = food[name][1];
+  const gap = shopping()[name];
+  const old = plan().edits[name];
+  const amount = stockMode?plan().stock[name]:old?.amount??gap.missing;
+  const minimum = stockMode?0:1;
+  const step = unit==='g'?10:1;
+  popup(`${name} · ${stockMode?'冰箱库存':'采购调整'}`,
+    `<label for="amount">${stockMode?'已有数量':'计划购买'}（${unit}）</label>
+    <div class="counter"><button data-sign="-1" type="button" aria-label="减少">${icon('minus')}</button>
+      <input name="amount" id="amount" type="number" inputmode="numeric" min="${minimum}" max="99999" step="1" required value="${amount}">
+      <button data-sign="1" type="button" aria-label="增加">${icon('plus')}</button></div>
+    ${stockMode?'':`<label for="note">备注</label><input id="note" name="note" maxlength="60" placeholder="如：挑小一点的" value="${escapeText(old?.note||'')}">`}`,
+    '保存',fields=>{
+      const n = Number(fields.get('amount'));
+      if(stockMode) return changeMeal(draft=>draft.stock[name]=n);
+      plan().edits[name] = {amount:n,checked:!!old?.checked,note:fields.get('note').trim()};
+      save();
+      render();
+    });
+  const input = sheet.querySelector('#amount');
+  for(const button of sheet.querySelectorAll('[data-sign]')) {
+    button.onclick = ()=>input.value=Math.max(minimum,Math.min(99999,Number(input.value)+step*Number(button.dataset.sign)));
+  }
+}
+function exportList() {
+  const lines = ['冰箱里有啥做啥 · 购物清单',plan().ids.map(id=>recipe(id).name).join('、'),''];
+  for(const [name,gap] of Object.entries(shopping())) {
+    const edit = plan().edits[name];
+    const amount = quantity(name,edit?.amount??gap.missing);
+    lines.push(`${edit?.checked?'☑':'☐'} [${food[name][2]||'蔬菜'}区] ${name} ${amount} ${edit?.note||''}`.trim());
+  }
+  const file = new Blob(['\uFEFF',lines.join('\r\n')],{type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = '本餐购物清单.txt';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const pages = {home,ideas,meal,heart:favorites};
+const scrollPositions = {};
+let currentPage = '';
+function render(navigating=false) {
+  const route = location.hash.slice(1);
+  const isDish = Object.hasOwn(recipes,route);
+  const page = isDish || Object.hasOwn(pages,route)?route:'home';
+  if(isDish) state.group = menus.findIndex(menu=>menu.ids.includes(page));
+  const focus = document.activeElement;
+  const index = Array.from(app.querySelectorAll('a,button,select,input')).indexOf(focus);
+  const scroll = window.scrollY;
+  if(navigating && currentPage) scrollPositions[currentPage]=scroll;
+  currentPage = page;
+  const showKitchen = desktop.matches && (page==='home'||page==='ideas');
+  const body = isDish ? detail(page) : showKitchen ? kitchen() : pages[page]();
+  const active = isDish ? history.state?.from || 'home' : page;
+  app.innerHTML = (desktop.matches ? desktopHeader(active) : '') + body;
+  if(navigating) {
+    window.scrollTo(0,isDish?0:scrollPositions[page]||0);
+  } else {
+    app.querySelectorAll('a,button,select,input')[index]?.focus({preventScroll:true});
+    window.scrollTo(0,scroll);
+  }
+}
+history.scrollRestoration = 'manual';
+desktop.addEventListener('change',()=>render());
+window.addEventListener('hashchange',()=>{
+  if(sheet.open) sheet.close();
+  render(true);
+});
+app.addEventListener('change',event=>{
+  const input = event.target;
+  if(input.id==='order') {
+    order = input.value;
+    render();
+  }
+  if(input.dataset.check) {
+    const name = input.dataset.check;
+    const edit = plan().edits[name] || {amount:shopping()[name].missing,note:''};
+    edit.checked = input.checked;
+    plan().edits[name] = edit;
+    save();
+  }
+});
+app.addEventListener('click',event=>{
+  const button = event.target.closest('[data-do]');
+  if(!button) return;
+  const {do:action,id} = button.dataset;
+  switch(action) {
+    case 'home': case 'meal': case 'ideas':
+      if(currentPage==='home') filter=0;
+      location.hash=action;
+      break;
+    case 'group':
+      state.group=Number(id);
+      filter=0;
+      order='default';
+      save();
+      render();
+      break;
+    case 'time':
+      filter=Number(id);
+      render();
+      break;
+    case 'detail':
+      history.pushState({from:currentPage},'',`#${id}`);
+      render(true);
+      save();
+      break;
+    case 'back':
+      if(history.state?.from) history.back();
+      else location.hash='ideas';
+      break;
+    case 'pick':
+      changeMeal(draft=>{
+        draft.ids=draft.ids.includes(id)?draft.ids.filter(other=>other!==id):[...draft.ids,id];
+      });
+      break;
+    case 'see-swap': {
+      const target = document.querySelector('#substitution');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center'});
+      break;
+    }
+    case 'swap':
+      changeMeal(draft=>{
+        draft.swaps = draft.swaps.includes(id) ? draft.swaps.filter(other=>other!==id) : [...draft.swaps,id];
+      });
+      break;
+    case 'favorite': {
+      const saved = state.favorites.includes(id);
+      state.favorites = saved?state.favorites.filter(other=>other!==id):[id,...state.favorites];
+      save();
+      render();
+      toast(saved?'已取消收藏':'已收藏到本机');
+      break;
+    }
+    case 'edit': case 'stock':
+      editAmount(id,action==='stock');
+      break;
+    case 'review':
+      editReview(id);
+      break;
+    case 'export':
+      exportList();
+      break;
+    case 'clear':
+      popup('清空本餐？','<p>将移除本餐所有菜品、购物数量和备注。冰箱食材与收藏会保留。</p>','清空',()=>{
+        plan().ids=[];
+        plan().edits={};
+        plan().swaps=[];
+        save();
+        render();
+      });
+      break;
+    case 'reset':
+      popup('恢复初始示例？','<p>将重置两组冰箱、选菜记录、清单、收藏和评价。</p>','重置',()=>{
+        state=fresh();
+        filter=0;
+        order='default';
+        save();
+        render();
+      });
+      break;
+  }
+});
+render(true);
+</script>
+</body>
+</html>

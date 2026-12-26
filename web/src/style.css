@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pine: #316d51;
+  --color-chili: #db482b;
+  --color-line: #ebe5d7;
+}
+
+@layer base {
+  body {
+    background: #fffcf6;
+    color: #283c31;
+    font: 0.9375rem/1.55 "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { font-weight: 750; line-height: 1.4 }
+  h1 { font-size: 1.625rem; letter-spacing: -.5px }
+  h2 { font-size: 1.1875rem }
+  h3 { font-size: 1rem }
+  svg { flex-shrink: 0 }
+  button, select { cursor: pointer }
+  button, a { touch-action: manipulation }
+  button:active { transform: scale(.98) }
+  :focus-visible { outline: 3px solid #338962; outline-offset: 2px }
+  small { font-size: 0.8125rem; color: #626d63 }
+  img { width: 100%; object-fit: cover }
+  dialog { margin: auto; color: inherit }
+  dialog::backdrop { background: #182c2070 }
+}
+
+.between, .site-header, .mobile-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem }
+.meta, .tag, .hint, .chip, .brand, .badges, .badges > *, nav, nav a, .summary h2, .method h2, .swap h3, .swap dt {
+  display: flex; align-items: center; gap: 0.375rem;
+}
+.muted, .meta, .hint { font-size: 0.8125rem; color: #636f66 }
+.panel { border-radius: 1.3125rem; border: 1px solid var(--color-line); background: #fffefa; box-shadow: 0 5px 1.375rem #51371408 }
+.link { font-weight: 600; color: var(--color-pine); font-size: 0.875rem }
+.link:hover { text-decoration: underline }
+.shell { width: min(90%, 78.75rem); margin: 0 auto; padding: 0 0 3rem }
+.site-header { height: 6.125rem; padding-bottom: 0.75rem; position: relative }
+.brand { font-weight: 800; font-size: 1.375rem; letter-spacing: -.65px; gap: 0.5625rem }
+.brand i { width: 2.9375rem; aspect-ratio: 1; border-radius: 50%; background: url(./images/duo.webp) 24% 26% / 214% auto; border: 2px solid white; box-shadow: 0 2px 0.4375rem #75673c25 }
+.badges { gap: 0.625rem }
+.badges > * { background: #ffffffcf; border-radius: 1.5rem; padding: 0.375rem 0.6875rem; font-size: 0.75rem; box-shadow: 0 2px 0.5rem #503b200d }
+nav { gap: 0.5rem; font-size: 0.875rem; font-weight: 600 }
+nav a { position: relative; padding: 0.75rem 1rem; border-radius: 3.125rem; white-space: nowrap }
+nav em { color: white; display: grid; place-items: center; width: 1.1875rem; height: 1.1875rem; background: var(--color-chili); border-radius: 50%; font: bold 0.6875rem sans-serif }
+
+/* Pantry and sample selector */
+.kitchen { display: grid; align-items: start; grid-template-columns: minmax(19.375rem, 31%) minmax(0, 1fr); gap: clamp(1.375rem, 2.55vw, 2.4375rem) }
+.pantry { overflow: hidden; box-shadow: 0 0.5rem 1.875rem #543c1710 }
+.hero { aspect-ratio: 16/9; position: relative; background: url(./images/phone.webp) center/cover }
+.hero h1 { position: absolute; top: 36%; width: 100%; text-align: center; font-size: clamp(1.4375rem, 2.1vw, 1.875rem); letter-spacing: .6px; color: #543b24; font-weight: 900 }
+.hero h1::after { content: ''; display: block; width: 35%; height: 5px; margin: 3px auto; background: #ffcc69; border-radius: 50%; transform: rotate(-2deg) }
+.pantry-body { padding: 1rem 1.1875rem 1.3125rem }
+.scenario { display: flex; background: #f0eee4; border-radius: 0.9375rem; margin: 0.875rem 0 1rem; padding: 4px }
+.scenario button { display: flex; flex: 1; gap: 5px; align-items: center; justify-content: center; min-height: 2.5rem; border-radius: 0.6875rem; font-size: 0.8125rem; font-weight: 600; color: #686b58 }
+.scenario button[aria-pressed=true] { background: white; box-shadow: 0 2px 0.375rem #5443110e; color: var(--color-pine) }
+.ingredients-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5625rem }
+.stock-tile { background: white; border: 1px solid var(--color-line); border-radius: 1.125rem; position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; padding: 0.5625rem 2px; font-size: 0.875rem; font-weight: 600; box-shadow: 0 4px 0.9375rem #64422209 }
+.stock-tile svg { position: absolute; right: 0.5rem; top: 0.5625rem; color: #738b74 }
+.stock-tile span { font-size: 1.75rem; line-height: 1.4 }
+.stock-tile small { max-width: 100%; font-size: 0.75rem; font-weight: 400; overflow-wrap: anywhere }
+.stock-tile.staple { background: #ecf3e4; border-color: transparent }
+.stock-tile:hover, .chip:hover { border-color: #8ea890 }
+.stock-tile[data-pending=true] { border-color: #db9a45; background: #fff8e8 }
+.stock-tile[data-pending=true] small { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.25rem; color: #914908 }
+.stock-tile small b { white-space: nowrap }
+.hint { margin-top: 1.0625rem; color: var(--color-pine) }
+.pending-hint { color: #914908; overflow-wrap: anywhere }
+.pending-hint + .pending-hint { margin-top: 0.25rem }
+.editor { width: min(92vw, 23.75rem); padding: 1.5rem; background: #fffefa; border-radius: 1.375rem }
+.editor input, .editor select { border: 1px solid #d8d8ca; border-radius: 0.75rem; padding: 0.6875rem; background: white }
+.editor input { width: 100%; min-width: 0 }
+
+/* Recommendations */
+.recommendations h1 { font-size: clamp(1.625rem, 2.4vw, 2.125rem); margin: 4px 0 3px }
+.filters { display: flex; align-items: center; gap: 0.5rem; margin: 1.25rem 0 }
+.filters select { color: #334436; border: 1px solid var(--color-line); background: white; padding: 0 0.875rem; border-radius: 1.375rem; font-size: 0.875rem; min-height: 2.5rem; margin-left: auto }
+.recipes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.75rem, 1.3vw, 1.1875rem) }
+.recipe { background: white; position: relative; overflow: hidden; transition: box-shadow .18s }
+.recipe:hover { box-shadow: 0 0.375rem 1.375rem #6240141a }
+.open { display: block; height: 100% }
+.open:focus-visible { outline-offset: -3px; border-radius: inherit }
+.photo { position: relative; overflow: hidden }
+.photo img { aspect-ratio: 1.45; height: 100%; transition: transform .3s }
+.photo small { position: absolute; left: 0.625rem; bottom: 0.5rem; padding: 3px 0.5rem; font-size: 0.6875rem; background: #fffef3ed; border-radius: 0.5625rem }
+.description { padding: 1rem 1rem 1.125rem; container-type: inline-size }
+.dish-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; font-size: clamp(1rem, 10cqi, 1.1875rem) }
+.rating-stars {
+  margin-left: auto;
+  color: #ec9208;
+  font: clamp(0.75rem, 7.5cqi, 1.0625rem)/1 "Segoe UI Symbol", sans-serif;
+  white-space: nowrap;
+}
+.meta { margin: 0.375rem 0 1.125rem; flex-wrap: wrap }
+.tag { display: inline-flex; font-size: 0.75rem; font-weight: 600; color: #286143; background: #e8f3e5; padding: 4px 0.5625rem; border-radius: 0.5625rem; gap: 4px; max-width: 100%; overflow-wrap: anywhere }
+.description .tag { max-width: calc(100% - 2.125rem) }
+.missing { color: #b13518; background: #fff0e7 }
+.pick, .heart { position: absolute; right: 0.75rem }
+.pick { bottom: 0.8125rem }
+.heart { top: 0.75rem; border: 0; color: #737b67; background: #fffefaef; box-shadow: 0 2px 0.5rem #5137140a }
+.heart[aria-pressed=true] { color: #de4325 }
+.heart[aria-pressed=true] svg { fill: currentColor }
+.empty { padding: 2.625rem 1.25rem; display: grid; gap: 0.75rem; justify-items: center; text-align: center }
+.summary { margin-top: 1.5rem; padding: 1.375rem 1.5rem; background: #fffcf1; border-color: #f5dfbf }
+.summary:has(> p) { padding-right: 23%; background: linear-gradient(90deg, #fffbef 52%, transparent 97%), url(./images/market.webp) right 74%/61% auto no-repeat, #fffbef; min-height: 8rem; display: flex; flex-direction: column; justify-content: center }
+.summary svg, .method h2 svg, .swap h3 svg { color: #ee8500 }
+.chip { font-size: 0.875rem; border: 1px solid var(--color-line); padding: 5px 0.625rem 5px 5px; background: white; border-radius: 1.75rem }
+.chip img { width: 2.125rem; height: 2.125rem; border-radius: 50% }
+.chip svg { color: #727b6c }
+.mobile-summary, .mobile-cta { display: none }
+
+/* Cooking, shopping and favorites */
+.detail-layout { width: min(100%, 71.25rem); margin: auto; display: grid; grid-template-columns: 37% minmax(0, 1fr); align-items: start; gap: 1.5rem }
+.overview { overflow: hidden }
+.overview .photo img { aspect-ratio: 1.68 }
+.overview .meta { gap: 5px }
+.ingredient { flex-wrap: wrap; border-radius: 0.75rem; font-size: 0.875rem; padding: 0.6875rem 0.5625rem; background: #f1f3e9 }
+.ingredient.missing { background: #ffebe0 }
+.detail-actions { margin: 1.5rem 0 4px; display: flex; gap: 0.75rem; align-items: center }
+.cta, .mobile-cta { background: var(--color-chili); box-shadow: 0 3px #b7351c; color: white; min-height: 2.9375rem; padding: 0.5rem 1rem; border-radius: 0.9375rem; align-items: center; justify-content: center; gap: 0.375rem; font-weight: 700 }
+.cta { display: flex }
+.method { padding: 1.75rem; background: white; color: #354659 }
+.method h2 { color: #283c31; font-size: 1.3125rem }
+.method li { margin-top: 0.875rem; display: flex; gap: 0.75rem; line-height: 1.8 }
+.method li b { flex: none; background: #ec8303; font-size: 0.875rem; text-align: center; width: 1.6875rem; height: 1.6875rem; border-radius: 50%; color: white }
+.swap { margin-top: 1.25rem; padding: 1.125rem; background: #f5f5f4; border-radius: 1rem; font-size: 0.875rem; scroll-margin: 1.25rem }
+.swap dt { margin: 0.75rem 0 3px; font-weight: 650 }
+.swap dt svg { color: #439752 }
+.swap dt:nth-of-type(2) svg { color: #2085cb }
+.swap dt:nth-of-type(3) svg { color: #ef8705 }
+.swap dd { margin-left: 1.5rem }
+.meal-page { width: min(100%, 42.5rem); margin: auto; overflow: hidden }
+.meal-page h1, .saved h1 { display: grid; place-items: center; background: url(./images/market.webp) center/cover; height: 10.3125rem }
+.meal-row { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem; border: 1px solid var(--color-line); background: white; border-radius: 1rem; margin: 0.625rem 0; overflow-wrap: anywhere }
+.meal-row img { width: 3.625rem; height: 3.625rem; border-radius: 0.8125rem }
+.saved { max-width: 58.75rem; margin: auto }
+.saved h1 { background-image: url(./images/supper.webp); margin-bottom: 1.25rem; border-radius: 1.25rem }
+
+@media (min-width: 768px) {
+  body { background: linear-gradient(#fffdf3b8,#fffdf3d9) fixed, url(./images/garden.webp) center/cover fixed }
+  nav a:hover { background: #ffffffbf }
+  nav a[aria-current], nav:has(a[href="#ideas"][aria-current]) a[href="#home"] { background: #2d664e; color: white }
+  nav span, nav a[href="#ideas"] { display: none }
+}
+@media (min-width: 1051px) {
+  nav { position: absolute; left: 50%; transform: translateX(-50%) }
+  .overview { position: sticky; top: 1.25rem }
+  .shell:has(> .kitchen) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    min-height: 100svh;
+    padding-bottom: 1.75rem;
+  }
+}
+/* Size the desktop workspace against both axes, including a maximized 4K window. */
+@media (min-width: 1400px) {
+  :root { font-size: clamp(100%, min(1.05vw, 2svh), 250%) }
+}
+@media (min-width: 768px) and (max-width: 1050px) {
+  .shell { width: 95% }
+  .kitchen { grid-template-columns: 300px minmax(0, 1fr); gap: 18px }
+  .pantry-body, .method { padding: 14px }
+  .site-header { height: 83px }
+  .brand { font-size: 17px; gap: 4px }
+  .brand i { width: 36px }
+  nav { gap: 0 }
+  nav a { padding: 9px 10px; font-size: 13px }
+  .badges { gap: 4px }
+  .badges > * { padding: 6px 8px }
+  .detail-layout { grid-template-columns: 320px minmax(0, 1fr); gap: 14px }
+}
+@media (max-width: 1050px) {
+  .recipes { grid-template-columns: 1fr; gap: 12px }
+  .open { display: grid; grid-template-columns: 34% minmax(0,1fr); padding: 10px; gap: 12px }
+  .recipe .photo { border-radius: 14px }
+  .recipe .photo img { position: absolute; inset: 0; aspect-ratio: auto }
+  .description { padding: 13px 0; min-height: 118px }
+  .description h2 { font-size: 17px; margin-right: 32px }
+  .description .meta { margin: 5px 0 12px }
+  .filters { gap: 6px }
+  .filters button, .filters select { padding: 0 12px; font-size: 13px }
+  .pick, .heart { width: 36px; height: 36px; right: 10px; bottom: 10px }
+  .heart { top: 7px; box-shadow: none }
+}
+@media (max-width: 767px) {
+  html { scroll-padding-bottom: 150px }
+  .shell { width: min(100%, 520px); padding-bottom: calc(86px + env(safe-area-inset-bottom)) }
+  .site-header { height: 54px; padding: 0 15px }
+  .brand { font-size: 16px; gap: 5px }
+  .brand i { width: 31px }
+  .badges { gap: 3px }
+  .badges > * { font-size: 11px; padding: 5px 7px }
+  nav, .mobile-summary, .detail-actions { position: fixed; width: min(100%, 520px); left: 50%; transform: translateX(-50%); z-index: 5; background: #fffefa; border-top: 1px solid var(--color-line); box-shadow: 0 -6px 20px #49310808 }
+  nav { bottom: 0; justify-content: space-around; padding: 6px 0 calc(7px + env(safe-area-inset-bottom)); height: calc(67px + env(safe-area-inset-bottom)); gap: 0 }
+  nav a { gap: 3px; padding: 3px 15px; flex-direction: column; font-size: 12px; color: #697164 }
+  nav a[aria-current] { color: #d54325 }
+  nav b { display: none }
+  nav em { position: absolute; top: -3px; right: 4px; width: 17px; height: 17px }
+  .kitchen { display: block }
+  .kitchen:not(.show-ideas) .results, .kitchen.show-ideas .pantry, .summary { display: none }
+  .pantry, .meal-page, .overview, .method { border: none; box-shadow: none; border-radius: 0; background: transparent }
+  .hero { width: 100%; max-height: calc(100svh - 590px); background-position: center 65% }
+  .hero h1 { font-size: clamp(24px, 7.5vw, 32px) }
+  .mobile-cta { display: flex; margin-top: 16px }
+  .pantry-body { padding-top: 12px }
+  .results, .saved { padding: 10px 16px }
+  .results:has(.mobile-summary), .detail-layout { padding-bottom: 80px }
+  .mobile-summary, .detail-actions { margin: 0; display: flex; padding: 10px 16px 13px; bottom: calc(67px + env(safe-area-inset-bottom)) }
+  .mobile-summary .cta { flex: none }
+  .filters { margin: 14px 0 18px }
+  .filters button, .filters select { padding: 0 10px }
+  .detail-layout { display: block }
+  .method { padding: 0 17px 20px }
+  .swap { padding: 13px }
+  .overview .photo img { aspect-ratio: 1.65 }
+  .meal-page h1, .saved h1 { border-radius: 0; height: 135px }
+  .saved h1 { border-radius: 15px }
+}
+@media (max-width: 370px) {
+  .brand i { display: none }
+  .brand { font-size: 14px }
+  .results, .saved, .pantry-body { padding-inline: 10px }
+  .description .meta { font-size: 11px }
+  .filters { gap: 4px }
+  .filters button, .filters select { font-size: 12px; padding: 0 6px }
+  .description h2 { font-size: 16px }
+  .tag { font-size: 11px; padding: 4px 6px }
+  .overview .meta { font-size: 12px }
+}
+@media (max-width: 767px) and (max-height: 799px) {
+  .hero { aspect-ratio: 2.45; max-height: 24svh; background-position: center 77% }
+  .hero h1 { top: 18%; font-size: 23px }
+  .stock-tile { padding: 5px 2px }
+  .stock-tile span { font-size: 23px; line-height: 1.2 }
+  .pantry-body { padding-block: 4px }
+  .scenario, .mobile-cta, .hint { margin-block: 6px }
+  .scenario button { min-height: 33px }
+  .hint { font-size: 12px }
+}
+@media (max-width: 767px) and (max-height: 620px) {
+  .site-header { height: 43px }
+  .hero { max-height: 21svh; background-position: center 85% }
+  .hero h1 { top: 9%; font-size: 21px }
+  .ingredients-grid { gap: 6px }
+  .stock-tile { gap: 0; padding-block: 4px }
+  .mobile-cta { min-height: 41px }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .open:hover img { transform: scale(1.04) }
+}

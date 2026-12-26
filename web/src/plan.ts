@@ -1,0 +1,108 @@
+import menus from './menus.json' with { type: 'json' }
+import { calculate, type Ingredient, type Gap } from './meal.ts'
+import type { Review } from './Notes'
+
+export { menus }
+export type Menu = typeof menus[number]
+export type Recipe = Menu['recipes'][number]
+export type Plan = {
+  stock: Ingredient[]
+  selected: string[]
+  swapped: string[]
+  favorites: string[]
+  reviews: Record<string, Review>
+  limit: number
+  order: string
+}
+
+export function freshPlan(menu: Menu): Plan {
+  return { stock: menu.stock, selected: [], swapped: [], favorites: [], reviews: {}, limit: 0, order: 'default' }
+}
+
+export function toggle(ids: string[], id: string) {
+  return ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]
+}
+
+export function prepare(recipe: Recipe, swapped: boolean) {
+  const { alternative, needs, id } = recipe
+  if (!swapped) return { ...recipe, variant: id, swapped }
+  return {
+    ...recipe, swapped, variant: alternative.id,
+    name: alternative.name, alias: alternative.alias, steps: alternative.steps, time: alternative.time,
+    needs: needs.map(item => item.name === alternative.from ? alternative.to : item),
+  }
+}
+
+export type Dish = ReturnType<typeof prepare>
+
+export function assess(recipe: Recipe, plan: Plan) {
+  const dish = prepare(recipe, plan.swapped.includes(recipe.id))
+  return { ...dish, gaps: calculate(dish.needs, plan.stock) }
+}
+
+export type Candidate = ReturnType<typeof assess>
+
+export function quantity({ amount, unit }: Pick<Ingredient, 'amount' | 'unit'>) {
+  return amount === null ? '数量未知' : String(amount) + unit
+}
+
+export function summary(gaps: Gap[]) {
+  if (!gaps.length) return '食材齐全'
+  const missing = gaps.filter(item => item.status === 'buy')
+  const pending = gaps.filter(item => item.status === 'confirm')
+  const parts = []
+  if (missing.length === 1) parts.push('还缺' + missing[0].name + ' ' + quantity(missing[0]))
+  if (missing.length > 1) parts.push('还缺 ' + missing.length + ' 种食材')
+  if (pending.length === 1) parts.push(pending[0].name + '待确认')
+  if (pending.length > 1) parts.push(pending.length + ' 项待确认')
+  return parts.join(' · ')
+}
+
+export const units = ['个', '根', '瓣', 'g', 'kg', 'mL', 'L']
+export const storageKey = 'aiRecipeCraft.v2.sample.1'
+
+// Restore only known recipes and editable fields. Sample data owns the identities and staples.
+function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
+  const plan = freshPlan(menu)
+  if (!saved) return plan
+  const ids = menu.recipes.map(recipe => recipe.id)
+  for (const key of ['selected', 'swapped', 'favorites'] as const) {
+    const stored = saved[key]
+    if (Array.isArray(stored)) plan[key] = ids.filter(id => stored.includes(id))
+  }
+  for (const recipe of menu.recipes) {
+    for (const id of [recipe.id, recipe.alternative.id]) {
+      const review = saved.reviews?.[id]
+      if (review && typeof review.note === 'string' && Number.isInteger(review.score)
+        && review.score >= 0 && review.score <= 5) {
+        plan.reviews[id] = { score: review.score, note: review.note.slice(0, 300) }
+      }
+    }
+  }
+  if (saved.limit === 10 || saved.limit === 15) plan.limit = saved.limit
+  if (saved.order === 'time' || saved.order === 'lack') plan.order = saved.order
+  const savedStock = saved.stock
+  if (Array.isArray(savedStock)) {
+    plan.stock = plan.stock.map(item => {
+      const stored = savedStock.find(row => row?.name === item.name)
+      if (item.staple || !stored || !units.includes(stored.unit)) return item
+      const { amount, unit } = stored
+      if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return item
+      return { ...item, amount, unit }
+    })
+  }
+  return plan
+}
+
+export function loadPreview() {
+  let saved: { active?: string; plans?: Record<string, Partial<Plan>> } | null = null
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+  } catch {
+    // A disabled storage area should still allow an in-memory preview.
+  }
+  const active = menus.find(menu => menu.id === saved?.active)?.id ?? menus[0].id
+  const plans: Record<string, Plan> = {}
+  for (const menu of menus) plans[menu.id] = restorePlan(menu, saved?.plans?.[menu.id])
+  return { active, plans }
+}
