@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import { Icon } from './Icon'
 import { Pantry, RecipeCard, Recommendations, Tag } from './Kitchen'
 import { Detail } from './Detail'
 import { MealPage, MealSummary } from './MealPage'
-import { calculate } from './meal'
-import { assess, freshPlan, loadPreview, menus, storageKey, toggle, type Plan } from './plan'
+import { reconcile, type Impact } from './shopping'
+import { assess, freshPlan, loadPreview, mealDetails, menus, quantity, storageKey, toggle, type Plan } from './plan'
 import { Button } from './ui/button'
 
 const original = 'https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22'
@@ -58,20 +58,65 @@ function usePage() {
   return { page, follow, back: () => history.state?.from ? history.back() : navigate('ideas') }
 }
 
+type Confirmation = {
+  title: string
+  message: ReactNode
+  action: string
+  accept: () => void
+}
+
+function ConfirmationDialog({ prompt, dismiss }: { prompt: Confirmation; dismiss: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    ref.current?.showModal()
+    cancel.current?.focus()
+  }, [])
+  const close = () => ref.current?.close()
+  return <dialog ref={ref} className="editor" aria-labelledby="confirm-title" aria-describedby="confirm-description" onClose={dismiss}>
+    <div className="flex items-start gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff0e7] text-chili">
+        <Icon name="reset" size={20} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <h2 id="confirm-title" className="leading-snug">{prompt.title}</h2>
+          <Button variant="ghost" size="icon" className="-mr-2 -mt-2 size-9" aria-label="关闭确认窗口" onClick={close}>
+            <Icon name="close" />
+          </Button>
+        </div>
+        <div id="confirm-description" className="mt-2 text-sm leading-6 text-[#4d5c51]">{prompt.message}</div>
+      </div>
+    </div>
+    <div className="flex justify-end gap-3 mt-6">
+      <Button ref={cancel} variant="ghost" onClick={close}>取消</Button>
+      <Button onClick={() => { close(); prompt.accept() }}>{prompt.action}</Button>
+    </div>
+  </dialog>
+}
+
+function Changes({ impacts }: { impacts: Impact[] }) {
+  return <>
+    <ul className="mb-3 text-[#994125]">
+      {impacts.map(({ before, after }) => <li key={before.name}>
+        {before.name}{!after ? '将移出清单' : after.status === 'confirm' ? '需重新确认用量' : '的缺口将变为 ' + quantity(after)}
+      </li>)}
+    </ul>
+    这些食材的采购调整、备注和勾选将被清除。取消可保留当前菜单和清单。
+  </>
+}
+
 function App() {
   const { page, follow, back } = usePage()
   const [preview, setPreview] = useState(loadPreview)
   const [saveFailed, setSaveFailed] = useState(false)
-  const resetDialog = useRef<HTMLDialogElement>(null)
-  const resetCancel = useRef<HTMLButtonElement>(null)
-  const resetTrigger = useRef<HTMLButtonElement>(null)
+  const [prompt, setPrompt] = useState<Confirmation>()
+  useEffect(() => setPrompt(undefined), [page])
   const menu = menus.find(group => group.recipes.some(recipe => recipe.id === page))
     ?? menus.find(group => group.id === preview.active)!
   const plan = preview.plans[menu.id]
   const recipe = menu.recipes.find(recipe => recipe.id === page)
-  const candidates = menu.recipes.map(item => assess(item, plan))
-  const dishes = candidates.filter(item => plan.selected.includes(item.id))
-  const gaps = calculate(dishes.flatMap(dish => dish.needs), plan.stock)
+  const { candidates, dishes, gaps } = mealDetails(menu, plan)
   useEffect(() => {
     if (preview.active !== menu.id) setPreview(current => ({ ...current, active: menu.id }))
   }, [menu.id, preview.active])
@@ -84,25 +129,37 @@ function App() {
     }
   }, [preview])
   function update(change: Partial<Plan>, group = menu.id) {
-    setPreview(current => ({ ...current, plans: {
-      ...current.plans, [group]: { ...current.plans[group], ...change },
-    } }))
+    const next = { ...preview.plans[group], ...change }
+    const apply = () => setPreview(current => ({
+      ...current, plans: { ...current.plans, [group]: next },
+    }))
+    if (change.stock || change.selected || change.swapped) {
+      const result = reconcile(plan.shopping, gaps, mealDetails(menu, next).gaps)
+      next.shopping = result.shopping
+      if (!next.selected.length) next.shopping.cleared = false
+      if (result.impacts.length) {
+        setPrompt({ title: '重新计算购物清单？', action: '确认更新',
+          message: <Changes impacts={result.impacts} />, accept: apply })
+        return
+      }
+    }
+    apply()
   }
-  function openResetDialog(event?: MouseEvent<HTMLButtonElement>) {
-    const trigger = event?.currentTarget
-      ?? (document.activeElement instanceof HTMLButtonElement ? document.activeElement : null)
-    if (trigger) resetTrigger.current = trigger
-    const dialog = resetDialog.current
-    if (!dialog || dialog.open) return
-    dialog.showModal()
-    resetCancel.current?.focus()
+  function openResetDialog() {
+    setPrompt({
+      title: '重置两组示例？', action: '确认重置',
+      message: '两组示例将恢复初始库存和筛选条件，并清除本机预览中的选菜、替代、购物清单、收藏和评价。重置后无法撤销。',
+      accept: () => setPreview({
+        active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])),
+      }),
+    })
   }
-  function closeResetDialog() {
-    resetDialog.current?.close()
-  }
-  function resetPreview() {
-    setPreview({ active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])) })
-    closeResetDialog()
+  function clearShopping() {
+    setPrompt({
+      title: '清空购物清单？', action: '确认清空',
+      message: '本餐的购买量、备注和勾选会被清除。已选菜品会保留，之后可按库存重新生成清单。',
+      accept: () => update({ shopping: { cleared: true, edits: {} } }),
+    })
   }
   function favorite(id: string, group = menu.id) {
     update({ favorites: toggle(preview.plans[group].favorites, id) }, group)
@@ -116,7 +173,8 @@ function App() {
     <Header page={page} count={dishes.length} />
     {saveFailed && <p role="alert">浏览器无法保存，本次操作仅在当前页面有效。</p>}
     {recipe ? <Detail recipe={recipe} selected={dishes} plan={plan} update={update} back={back} />
-      : page === 'meal' ? <MealPage dishes={dishes} gaps={gaps} remove={pick} />
+      : page === 'meal' ? <MealPage dishes={dishes} gaps={gaps} remove={pick}
+        shopping={plan.shopping} save={shopping => update({ shopping })} clear={clearShopping} />
       : page === 'heart' ? <main className="saved">
         <h1>我的收藏</h1>
         {favorites.length ? <div className="recipes">{favorites.map(({ group, item }) => {
@@ -137,44 +195,7 @@ function App() {
           </div>}
         </div>
       </main>}
-    <dialog
-      ref={resetDialog}
-      className="editor"
-      aria-labelledby="reset-title"
-      aria-describedby="reset-description"
-      onCancel={event => {
-        event.preventDefault()
-        closeResetDialog()
-      }}
-      onClose={() => {
-        const trigger = resetTrigger.current
-        if (trigger?.isConnected) requestAnimationFrame(() => trigger.focus())
-      }}
-    >
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff0e7] text-chili">
-          <Icon name="reset" size={20} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h2 id="reset-title" className="my-0 leading-snug">重置两组示例？</h2>
-            <Button variant="ghost" size="icon" className="-mr-2 -mt-2 size-9" aria-label="关闭重置确认"
-              onClick={closeResetDialog}>
-              <Icon name="close" size={18} />
-            </Button>
-          </div>
-          <p id="reset-description" className="mt-2 mb-0 text-sm leading-6 text-[#4d5c51]">
-            两组示例将恢复初始库存和筛选条件，并清除本机预览中的选菜、替代、收藏和评价。重置后无法撤销。
-          </p>
-        </div>
-      </div>
-      <div className="flex justify-end gap-3 mt-6">
-        <Button ref={resetCancel} variant="ghost" onClick={closeResetDialog}>取消</Button>
-        <Button variant="default" onClick={resetPreview}>
-          <Icon name="reset" size={15} />确认重置
-        </Button>
-      </div>
-    </dialog>
+    {prompt && <ConfirmationDialog prompt={prompt} dismiss={() => setPrompt(undefined)} />}
   </div>
 }
 

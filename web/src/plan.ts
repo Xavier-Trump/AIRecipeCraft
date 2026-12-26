@@ -1,5 +1,6 @@
 import menus from './menus.json' with { type: 'json' }
 import { calculate, type Ingredient, type Gap } from './meal.ts'
+import { restoreShopping, type ShoppingState } from './shopping.ts'
 import type { Review } from './Notes'
 
 export { menus }
@@ -11,12 +12,16 @@ export type Plan = {
   swapped: string[]
   favorites: string[]
   reviews: Record<string, Review>
+  shopping: ShoppingState
   limit: number
   order: string
 }
 
 export function freshPlan(menu: Menu): Plan {
-  return { stock: menu.stock, selected: [], swapped: [], favorites: [], reviews: {}, limit: 0, order: 'default' }
+  return {
+    stock: menu.stock, selected: [], swapped: [], favorites: [], reviews: {},
+    shopping: { cleared: false, edits: {} }, limit: 0, order: 'default',
+  }
 }
 
 export function toggle(ids: string[], id: string) {
@@ -41,6 +46,13 @@ export function assess(recipe: Recipe, plan: Plan) {
 }
 
 export type Candidate = ReturnType<typeof assess>
+
+export function mealDetails(menu: Menu, plan: Plan) {
+  const candidates = menu.recipes.map(recipe => assess(recipe, plan))
+  const dishes = candidates.filter(dish => plan.selected.includes(dish.id))
+  const gaps = calculate(dishes.flatMap(dish => dish.needs), plan.stock)
+  return { candidates, dishes, gaps }
+}
 
 export function quantity({ amount, unit }: Pick<Ingredient, 'amount' | 'unit'>) {
   return amount === null ? '数量未知' : String(amount) + unit
@@ -90,6 +102,9 @@ function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
       if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return item
       return { ...item, amount, unit }
     })
+  }
+  if (plan.selected.length && saved.shopping) {
+    plan.shopping = restoreShopping(saved.shopping, mealDetails(menu, plan).gaps)
   }
   return plan
 }
