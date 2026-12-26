@@ -75,10 +75,10 @@ flowchart LR
 
 ## 快速开始
 
-使用 Node.js 24 和 npm。先获取 V2 分支并安装前端依赖。
+使用 Node.js 24 和 npm。先克隆仓库并安装前端依赖。
 
 ```bash
-git clone --branch v2 https://github.com/Xavier-Trump/AIRecipeCraft.git
+git clone https://github.com/Xavier-Trump/AIRecipeCraft.git
 cd AIRecipeCraft
 npm --prefix web ci
 ```
@@ -122,8 +122,8 @@ Go 服务对模型请求设置滚动 60 秒 12 次、UTC 每日 30 次的上限�
 ## 项目沿革
 
 - **2026-03-06**　[首次提交应用代码](https://github.com/Xavier-Trump/AIRecipeCraft/commit/a3006559ac951843271443a65f321a4c12fd11e5)
-- **v1 归档（截至 2026-03-12）**　原版保留在 `main` 与 `archive/v1-2026-03` 分支。[原版归档](https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22)
-- **v2 重构**　React + Go 重构、库存合并计算与整餐智能替换均在 `v2` 分支独立演进，两个阶段可分别查阅。[当前版本](https://github.com/Xavier-Trump/AIRecipeCraft/tree/v2)
+- **v1 归档（截至 2026-03-12）**　原版保留在 `archive/v1-2026-03` 分支。[原版归档](https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22)
+- **v2 重构**　我在 `v2` 分支用 React 和 Go 重构了应用，加入库存合并计算和整餐智能替换。新版已合入默认分支 `main`。[当前版本](https://github.com/Xavier-Trump/AIRecipeCraft/tree/main)
 
 仓库根目录的 `index.html` 是旧版入口。需要迁移旧记录时，在保存数据的浏览器和原地址打开带导出按钮的旧版页面，导出 JSON，再到 V2 的“我的食谱 → 数据管理”导入。旧版配置模板为 `api.config.example.js`，复制到同目录的 `api.config.js` 后供旧版读取。
 

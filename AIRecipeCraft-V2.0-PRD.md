@@ -234,9 +234,9 @@ P0 构成最短可用流程，P1 补齐 V2.0 发布体验。两者均纳入首�
 
 ### 10.2 分支职责
 
-- **main** 是 GitHub 默认分支。作品展示期间保留在 2026 年 3 月的原版，访问仓库首页可直接读到当时的说明和代码。
+- **main** 是 GitHub 默认分支。仓库首页展示 V2 的项目介绍、源码和运行说明。
 - **archive/v1-2026-03** 在本地和 GitHub 均指向原版提交 `16615cd`，作为长期留存的副本。后续开发与预览产物分别管理。分支名方便查找，简历引用完整提交哈希的固定链接，未来切换默认分支也能定位原版。
-- **v2** 从同一个提交建立，供后续文档与产品迭代使用。[排序菜单 a870e0e](https://github.com/Xavier-Trump/AIRecipeCraft/tree/a870e0ed821e7e90b9e962d0a23306a9f240d906) · [T13 食材与组合 84f089c](https://github.com/Xavier-Trump/AIRecipeCraft/tree/84f089cdf6fd48eb7e6bd81ecf7dc8551b3c08ef) · [T11 静态预览 6b7ff04](https://github.com/Xavier-Trump/AIRecipeCraft/tree/6b7ff04461b190991cbd8a6f8d02173ac743d170) · [T09～T10 购物清单 fd6cd54](https://github.com/Xavier-Trump/AIRecipeCraft/tree/fd6cd540c9cedbf4c0ff78ccbaf8e9895156e498) · [首轮桌面预览 6f56700](https://github.com/Xavier-Trump/AIRecipeCraft/tree/6f56700ca33354df524ef39fc2948162234fdcbb)
+- **v2** 从原版提交派生，保留 V2 的开发记录。[排序菜单 a870e0e](https://github.com/Xavier-Trump/AIRecipeCraft/tree/a870e0ed821e7e90b9e962d0a23306a9f240d906) · [T13 食材与组合 84f089c](https://github.com/Xavier-Trump/AIRecipeCraft/tree/84f089cdf6fd48eb7e6bd81ecf7dc8551b3c08ef) · [T11 静态预览 6b7ff04](https://github.com/Xavier-Trump/AIRecipeCraft/tree/6b7ff04461b190991cbd8a6f8d02173ac743d170) · [T09～T10 购物清单 fd6cd54](https://github.com/Xavier-Trump/AIRecipeCraft/tree/fd6cd540c9cedbf4c0ff78ccbaf8e9895156e498) · [首轮桌面预览 6f56700](https://github.com/Xavier-Trump/AIRecipeCraft/tree/6f56700ca33354df524ef39fc2948162234fdcbb)
 - **静态发布** 只发布审核过的预览构建产物。若后续采用 GitHub Pages 分支发布，使用独立的 `gh-pages` 发布分支。构建产物与开发源码分开维护。
 
 GitHub 的仓库活动可能显示最近的分支操作、推送或部署时间。查看原作时间应以固定快照和对应提交记录为准。归档分支的创建日期与原版代码的提交日期分别记录。
@@ -393,7 +393,7 @@ sequenceDiagram
 
 **方案 A 的实现边界**
 
-- **构建与目录**　建议在 `v2` 分支新增 `web/`，在 `server/` 实现 T14 本机接口。根目录的 V1 与 `preview-v2.html` 用于对照。预览入口只引用页面、计算、演示数据和所需资源。发布范围限 `web/dist/`，逐项核对文件和请求，详见 S04。
+- **构建与目录**　`web/` 存放 V2 前端，`server/` 实现 T14 本机接口。根目录的 V1 与 `preview-v2.html` 用于对照。预览入口只引用页面、计算、演示数据和所需资源。发布范围限 `web/dist/`，逐项核对文件和请求，详见 S04。
 - **样例与导航**　六道菜的 JSON 随前端一起打包，切换场景直接读取，修改菜单需重新构建。图片按场景加载，使用相对路径和 `#tofu` 这类页内地址，静态托管可直接刷新详情。建议先用 React 自带状态管理和浏览器导航。
 - **计算与验证**　浏览器用一套独立于页面的 TypeScript 函数计算单菜与整餐。若让 Go 同时重算，可集中校验共享菜单，但需维护两份规则。当前个人使用场景建议由 Go 负责模型调用、限额、响应校验和去重。用同一组输入对照预置菜谱与经 Go 校验的固定结果，逐项比对缺口、步骤和撤销结果。已选接口见第 12.7 节。
 
