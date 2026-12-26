@@ -101,7 +101,8 @@ export function RecipeBook({ page, groups, work, planFor, favorite, clear, resto
   function cards(group: Menu, ids: string[]) {
     const plan = planFor(group.id)
     return ids.map(variant => {
-      const item = group.recipes.find(dish => dish.id === variant || dish.alternative?.id === variant)
+      const base = plan.meal?.recipes.find(row => row.alternative?.id === variant)
+      const item = group.recipes.find(dish => dish.id === variant || dish.id === base?.id || dish.alternative?.id === variant)
       if (!item) return null
       const saved = forVariant(plan, item, variant)
       return <RecipeCard key={variant} plan={saved} dish={assess(item, saved)} href={'#book:' + variant}

@@ -1,5 +1,5 @@
 import { calculate, groupByName, totalQuantity, type Gap, type Ingredient } from './meal.ts'
-import { prepare, quantity, type Plan, type Recipe } from './plan.ts'
+import { currentDish, quantity, type Plan, type Recipe } from './plan.ts'
 
 function total(items: readonly Ingredient[], preferred?: string) {
   if (!items.length) return '0'
@@ -50,7 +50,7 @@ function reviewLines(review: Plan['reviews'][string] | undefined): string[] {
 }
 
 export function recipeText(recipe: Recipe, plan: Plan): string {
-  const dish = prepare(recipe, plan.swapped.includes(recipe.id))
+  const dish = currentDish(recipe, plan)
   const groups = ingredientGroups(dish.needs, plan.stock)
   const serving = dish.servings > 0 ? `${dish.servings} 人份` : '旧版人份待核对'
   const time = dish.time > 0 ? `${dish.time} 分钟` : '用时未知'
@@ -75,8 +75,8 @@ export function recipeText(recipe: Recipe, plan: Plan): string {
     lines.push('旧版食材用量待核对')
   }
 
-  if (dish.swapped && recipe.alternative) {
-    const alternative = recipe.alternative
+  if (dish.swapped && dish.alternative) {
+    const alternative = dish.alternative
     lines.push(
       '',
       '替代说明',

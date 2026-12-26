@@ -7,14 +7,21 @@ import (
 	"unicode/utf8"
 )
 
+type mealDish struct {
+	Recipe  recipe `json:"recipe"`
+	Swapped bool   `json:"swapped"`
+}
+
 type request struct {
-	Source    string       `json:"source,omitempty"`
-	Recipe    *recipe      `json:"recipe,omitempty"`
-	From      string       `json:"from,omitempty"`
-	RequestID string       `json:"requestId"`
-	Servings  int          `json:"servings"`
-	Stock     []ingredient `json:"stock"`
-	Filters   *filters     `json:"filters"`
+	Meal         []mealDish   `json:"meal,omitempty"`
+	Restrictions string       `json:"restrictions,omitempty"`
+	Source       string       `json:"source,omitempty"`
+	Recipe       *recipe      `json:"recipe,omitempty"`
+	From         string       `json:"from,omitempty"`
+	RequestID    string       `json:"requestId"`
+	Servings     int          `json:"servings"`
+	Stock        []ingredient `json:"stock"`
+	Filters      *filters     `json:"filters"`
 }
 
 type filters struct {
@@ -99,6 +106,14 @@ func (i ingredient) valid(stock bool) bool {
 	return *i.Amount > 0 || stock && *i.Amount == 0
 }
 
+func (d recipe) swapInput() bool {
+	if d.Alternative != nil || d.Servings < 1 || !nonempty(d.ID, d.Name, d.Alias, d.Flavor) || d.Time <= 0 ||
+		!nonempty(d.Steps...) || !slices.Contains(cuisines, d.Cuisine) || !slices.Contains(levels, d.Level) {
+		return false
+	}
+	return len(d.Needs) > 0 && !slices.ContainsFunc(d.Needs, func(i ingredient) bool { return !i.valid(false) })
+}
+
 // Normalize a freshly decoded request before comparing repeated submissions.
 func (r *request) validate() string {
 	if strings.TrimSpace(r.RequestID) == "" || len(r.RequestID) > 128 {
@@ -107,21 +122,29 @@ func (r *request) validate() string {
 	if r.Source != "" && r.Source != "fixture" && r.Source != "deepseek" {
 		return "source"
 	}
+	if r.Meal != nil {
+		if r.Source != "deepseek" || r.Recipe != nil || r.From != "" || len(r.Meal) < 2 || utf8.RuneCountInString(r.Restrictions) > 120 {
+			return "meal"
+		}
+		seen := make(map[string]bool)
+		for _, item := range r.Meal {
+			dish := item.Recipe
+			if !dish.swapInput() || seen[dish.ID] {
+				return "meal.recipe"
+			}
+			seen[dish.ID] = true
+		}
+	} else if r.Restrictions != "" {
+		return "restrictions"
+	}
 	if r.Recipe != nil || r.From != "" {
 		d := r.Recipe
-		if r.Source != "deepseek" || d == nil || d.Alternative != nil || d.Servings != r.Servings ||
-			!nonempty(d.ID, d.Name, r.From, d.Alias, d.Flavor) || d.Time <= 0 || !nonempty(d.Steps...) ||
-			!slices.Contains(cuisines, d.Cuisine) || !slices.Contains(levels, d.Level) ||
+		if r.Source != "deepseek" || d == nil || d.Servings != r.Servings || !d.swapInput() ||
 			!slices.ContainsFunc(d.Needs, func(i ingredient) bool { return i.Name == r.From && i.main() }) {
 			return "recipe"
 		}
-		for _, row := range d.Needs {
-			if !row.valid(false) {
-				return "recipe.needs"
-			}
-		}
 	}
-	if r.Servings < 1 {
+	if r.Meal == nil && r.Servings < 1 {
 		return "servings"
 	}
 	f := r.Filters

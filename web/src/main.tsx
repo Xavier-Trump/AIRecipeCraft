@@ -5,8 +5,8 @@ import { Icon } from './Icon'
 import { Pantry, Recommendations, Tag } from './Kitchen'
 import { Detail } from './Detail'
 import { MealPage, MealSummary } from './MealPage'
-import { reconcile, type Impact } from './shopping'
-import { forVariant, mealDetails, menus, quantity, storageKey, toggle, type Menu, type Plan, type Recipe } from './plan'
+import { reconcile, restoreShopping, type Impact } from './shopping'
+import { currentDish, forVariant, mealDetails, withMealChanges, menus, quantity, storageKey, toggle, type Menu, type Plan, type Recipe } from './plan'
 import { Button } from './ui/button'
 import { nextSession, sessionId, type Batch } from './generation'
 import { RecipeBook, bookPages } from './RecipeBook'
@@ -34,7 +34,8 @@ function Header({ page, count }: { page: string; count: number }) {
     </nav>
     <div className="badges">
       <button type="button" aria-haspopup="dialog" onClick={() => about.current?.showModal()}>
-        {import.meta.env.DEV ? '本地体验 · AI 可选' : '静态预览 · 预置菜谱'} <Icon name="info" size={14} />
+        <span>{import.meta.env.DEV ? '本地体验' : '静态预览'}<span className="mode-description">{import.meta.env.DEV ? ' · AI 可选' : ' · 预置菜谱'}</span></span>
+        <Icon name="info" size={14} />
       </button>
       <a href={original} target="_blank" rel="noreferrer" aria-label="查看 2026 年 3 月原版">原版 <Icon name="link" size={13} /></a>
     </div>
@@ -146,14 +147,18 @@ function App() {
   const groups: Menu[] = [...menus, ...Object.values(sessions).map(session => session.menu), personalMenu(personal)]
   const locked = page.startsWith('book:')
   const target = locked ? page.slice(5) : page
-  const matches = (item: Recipe) => item.id === target || (locked && item.alternative?.id === target)
-  const menu = groups.find(group => group.recipes.some(matches)) ?? groups.find(group => group.id === preview.active)!
+  const planFor = (group: string) => group === 'personal' ? personal.plan : sessions[group]?.plan ?? preview.plans[group]
+  function findRecipe(group: Menu) {
+    const version = locked && planFor(group.id).meal?.recipes.find(row => row.alternative?.id === target)
+    return group.recipes.find(item => item.id === target || (locked && item.alternative?.id === target)
+      || (version && item.id === version.id))
+  }
+  const menu = groups.find(findRecipe) ?? groups.find(group => group.id === preview.active)!
   const session = sessions[menu.id]
   const ai = menu.source === 'deepseek'
   const isPersonal = menu.id === 'personal'
-  const planFor = (group: string) => group === 'personal' ? personal.plan : sessions[group]?.plan ?? preview.plans[group]
   const plan = planFor(menu.id)
-  const recipe = menu.recipes.find(matches)
+  const recipe = findRecipe(menu)
   const { candidates, dishes, gaps } = mealDetails(menu, plan)
   const current = session ? candidates.slice(0, session.batch.recipes.length) : candidates
   const relevant = candidates.filter(dish => current.includes(dish) || plan.selected.includes(dish.id))
@@ -176,15 +181,21 @@ function App() {
     }
   }, [work, retry, damaged])
 
-  function checkShopping(before: Plan, previousGaps: Gap[], next: Plan, nextMenu: Menu, apply: () => void) {
-    const result = reconcile(before.shopping, previousGaps, mealDetails(nextMenu, next).gaps)
+  function checkShopping(before: Plan, previousGaps: Gap[], next: Plan, nextMenu: Menu, apply: () => void, undo?: Plan['shopping']) {
+    const nextGaps = mealDetails(nextMenu, next).gaps
+    const result = reconcile(before.shopping, previousGaps, nextGaps)
     next.shopping = result.shopping
+    if (undo) {
+      const original = restoreShopping(undo, nextGaps)
+      next.shopping = { cleared: original.cleared && !Object.keys(result.shopping.edits).length,
+        edits: { ...original.edits, ...result.shopping.edits } }
+    }
     if (!next.selected.length) next.shopping.cleared = false
     if (!result.impacts.length) return apply()
     setPrompt({ title: '重新计算购物清单？', action: '确认更新',
       message: <Changes impacts={result.impacts} />, accept: apply })
   }
-  function update(change: Partial<Plan>, group = menu.id) {
+  function update(change: Partial<Plan>, group = menu.id, undo?: Plan['shopping']) {
     const next = { ...planFor(group), ...change }
     const apply = () => {
       if (group === 'personal') setWork({ ...work, personal: { ...personal, plan: next } })
@@ -194,8 +205,13 @@ function App() {
         setWork({ ...work, preview: { ...preview, plans: { ...preview.plans, [group]: next } } })
       }
     }
-    if (change.stock || change.selected || change.swapped) checkShopping(plan, gaps, next, menu, apply)
+    if (change.stock || change.selected || change.swapped || change.meal) checkShopping(plan, gaps, next, menu, apply, undo)
     else apply()
+  }
+  function undoMeal() {
+    const meal = plan.meal
+    if (!meal?.undo) return
+    update({ meal: { recipes: meal.recipes, active: meal.undo.active } }, menu.id, meal.undo.shopping)
   }
   const sample = menus.find(item => item.id === menu.id.replace(/^(local|ai)-/, ''))
   function resumeGroup(id: string) {
@@ -254,10 +270,10 @@ function App() {
   const detailPlan = locked && recipe ? forVariant(plan, recipe, target) : plan
   function pickDetail(item: Recipe) {
     const selected = plan.selected.includes(item.id)
-    const changing = selected && detailPlan.swapped.includes(item.id) !== plan.swapped.includes(item.id)
+    const changing = selected && currentDish(item, detailPlan).variant !== currentDish(item, plan).variant
     if (selected && !changing) return pick(item.id)
     if (!locked && !isPersonal) return pick(item.id)
-    const add = () => update({ selected: selected ? plan.selected : [...plan.selected, item.id], swapped: detailPlan.swapped })
+    const add = () => update({ selected: selected ? plan.selected : [...plan.selected, item.id], swapped: detailPlan.swapped, meal: detailPlan.meal })
     const servings = session?.batch.recipes[0].servings || dishes[0]?.servings || 2
     if (item.servings === servings && item.servings) return add()
     setPrompt({ title: '确认本餐分量？', action: '按原配方加入', accept: add,
@@ -297,6 +313,9 @@ function App() {
         raw={personal.entries.find(entry => entry.recipe.id === recipe.id)?.raw} locked={locked}
         pick={() => pickDetail(recipe)} />
       : page === 'meal' ? <MealPage dishes={dishes} gaps={gaps} remove={pick}
+        swap={import.meta.env.DEV && !isPersonal ? {
+          plan, apply: changes => update({ meal: withMealChanges(plan, changes) }), undo: plan.meal?.undo ? undoMeal : undefined,
+        } : undefined}
         shopping={plan.shopping} save={shopping => update({ shopping })} clear={clearShopping} />
       : inBook ? <RecipeBook page={page} work={work} groups={groups} planFor={planFor} favorite={favorite}
         clear={clearHistory} restore={restore} /> : <main className={page === 'ideas' ? 'kitchen show-ideas' : 'kitchen'}>

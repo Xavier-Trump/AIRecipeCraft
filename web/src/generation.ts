@@ -1,7 +1,7 @@
 import { restoreFilters } from './filters.ts'
 import { ingredientName } from './inventory.ts'
 import type { Ingredient } from './meal.ts'
-import { assess, freshPlan, rank, type Menu, type Plan, type Recipe } from './plan.ts'
+import { assess, freshPlan, rank, type Dish, type Menu, type Plan, type Recipe } from './plan.ts'
 
 export type GenerationSource = 'fixture' | 'deepseek'
 export type Batch = {
@@ -31,6 +31,7 @@ const messages: Record<string, string> = {
   provider_auth: 'DeepSeek 凭据无效，请检查本地配置。',
   provider_balance: 'DeepSeek 余额不足，可以切换到本地演示。',
   invalid_response: '模型返回的内容不完整，请手动重试。',
+  no_meal_changes: '没有找到合适的整餐替换方案，可以调整食材或饮食要求后再试。',
   no_alternative: '没有找到合适的替代，请尝试另一种食材。',
   upstream_error: '生成服务暂时不可用，请稍后重试。',
   request_conflict: '本次请求有冲突，请重试。',
@@ -62,22 +63,33 @@ export function validRecipe(dish: Recipe, servings: number) {
     && Number.isSafeInteger(alt.time) && alt.time > 0 && ingredient(alt.to) && steps(alt.steps))
 }
 
-export function readBatch(data: unknown, requestId: string, plan: Plan, servings: number, source: GenerationSource = 'fixture'): Recipe[] | string {
+export function readBatch(data: unknown, requestId: string, plan: Plan, servings: number, source: GenerationSource = 'fixture', meal?: Dish[]): Recipe[] | string {
   if (!data || typeof data !== 'object' || !('requestId' in data) || data.requestId !== requestId) return malformed
   if ('code' in data) {
     return typeof data.code === 'string' && Object.hasOwn(messages, data.code) ? messages[data.code] : malformed
   }
   if (!('source' in data) || data.source !== source || !('recipes' in data) || !Array.isArray(data.recipes)) return malformed
   const recipes: Recipe[] = data.recipes
-  if (!recipes.length || !recipes.every(dish => validRecipe(dish, servings)) ||
-    new Set(recipes.map(dish => dish.id)).size !== recipes.length) return malformed
-  const original = { ...plan, swapped: [] }
+  if (!recipes.length || new Set(recipes.map(dish => dish?.id)).size !== recipes.length) return malformed
+  if (meal) {
+    const changes: Recipe[] = []
+    for (const row of recipes) {
+      const dish = meal.find(item => item.id === row?.id)
+      const alt = row?.alternative
+      if (!dish || !validRecipe(row, dish.servings) || !alt || alt.to.amount === null ||
+        !dish.needs.some(item => item.name === alt.from) || dish.needs.some(item => item.name === alt.to.name)) return malformed
+      changes.push({ ...currentRecipe(dish), alternative: { ...alt, id: 'meal-' + crypto.randomUUID() } })
+    }
+    return changes
+  }
+  if (!recipes.every(dish => validRecipe(dish, servings))) return malformed
+  const original = { ...plan, swapped: [], meal: undefined }
   const ranked = rank(recipes.map(dish => assess(dish, original)))
   return ranked.slice(0, 5).map(candidate => recipes.find(dish => dish.id === candidate.id)!)
 }
 
 export async function generate(plan: Plan, servings: number, signal: AbortSignal, source: GenerationSource = 'fixture',
-  replacement?: { recipe: Recipe; from: string }) {
+  replacement?: { recipe: Recipe; from: string } | { dishes: Dish[]; restrictions: string }) {
   const pending = new AbortController()
   const cancel = () => pending.abort()
   if (signal.aborted) return messages.timeout
@@ -85,12 +97,17 @@ export async function generate(plan: Plan, servings: number, signal: AbortSignal
   const timer = window.setTimeout(cancel, source === 'deepseek' ? 68000 : 18000)
   try {
     const requestId = crypto.randomUUID()
+    const meal = replacement && 'dishes' in replacement ? replacement.dishes : undefined
+    const extra = replacement && 'dishes' in replacement ? {
+      meal: replacement.dishes.map(dish => ({ recipe: currentRecipe(dish), swapped: dish.swapped })),
+      restrictions: replacement.restrictions,
+    } : replacement
     const response = await fetch('/api/v1/recipes/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: pending.signal,
-      body: JSON.stringify({ requestId, source, servings, stock: plan.stock, filters: restoreFilters(plan), ...replacement }),
+      body: JSON.stringify({ requestId, source, servings, stock: plan.stock, filters: restoreFilters(plan), ...extra }),
     })
     if (!response.headers.get('content-type')?.includes('application/json')) return offline
-    const result = readBatch(await response.json(), requestId, plan, servings, source)
+    const result = readBatch(await response.json(), requestId, plan, servings, source, meal)
     return !response.ok && Array.isArray(result) ? malformed : result
   } catch {
     return pending.signal.aborted ? messages.timeout : offline
@@ -98,6 +115,16 @@ export async function generate(plan: Plan, servings: number, signal: AbortSignal
     window.clearTimeout(timer)
     signal.removeEventListener('abort', cancel)
   }
+}
+
+// Only send the current recipe, without inactive suggestions or UI fields.
+function currentRecipe(dish: Dish): Recipe {
+  const { id, name, alias, cuisine, level, flavor, time, servings, needs, steps } = dish
+  return { id, name, alias, cuisine, level, flavor, time, servings, needs, steps }
+}
+
+export function suggestMeal(dishes: Dish[], plan: Plan, restrictions: string, signal: AbortSignal) {
+  return generate(plan, 0, signal, 'deepseek', { dishes, restrictions: restrictions.trim() })
 }
 
 export async function findAlternative(recipe: Recipe, plan: Plan, from: string, signal: AbortSignal) {
@@ -131,7 +158,7 @@ export function nextSession(sample: Menu, previous: Session | undefined, input: 
       if (plan.selected.includes(dish.id)) continue
       const old = earlier.find(item => item.id.split(':').at(-1) === dish.id.split(':').at(-1)
         && plan.selected.includes(item.id))
-      if (!old) continue
+      if (!old || plan.meal?.recipes.some(row => row.id === old.id && plan.meal?.active.includes(row.alternative!.id))) continue
       plan.selected = plan.selected.map(key => key === old.id ? dish.id : key)
       plan.swapped = plan.swapped.filter(key => key !== dish.id)
       if (plan.swapped.includes(old.id)) plan.swapped.push(dish.id)

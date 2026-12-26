@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { MealSwap } from './MealSwap'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { editPurchase, shoppingRows, type ShoppingRow, type ShoppingState } from './shopping'
 import { breakdown, sections, shoppingText } from './shoppingText'
 import { Button } from './ui/button'
@@ -155,7 +156,9 @@ function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'rem
   </section>
 }
 
-export function MealPage({ dishes, gaps, remove, ...shopping }: MealProps & ShoppingProps) {
+type SwapProps = Omit<ComponentProps<typeof MealSwap>, 'dishes' | 'gaps'>
+
+export function MealPage({ dishes, gaps, remove, swap, ...shopping }: MealProps & ShoppingProps & { swap?: SwapProps }) {
   return <main className="meal-page">
     <section className="panel meal-dishes">
       <h1>本餐清单</h1>
@@ -174,6 +177,7 @@ export function MealPage({ dishes, gaps, remove, ...shopping }: MealProps & Shop
         </div>)}
         {dishes.length ? <div className="mt-4 flex items-center gap-2 text-sm">按库存计算 <Tag gaps={gaps} /></div>
           : <p className="muted">从推荐菜谱中选一道，看看家里的食材够不够。</p>}
+        {import.meta.env.DEV && swap && <MealSwap {...swap} dishes={dishes} gaps={gaps} />}
       </div>
     </section>
     {dishes.length > 0 && <Purchases dishes={dishes} gaps={gaps} {...shopping} />}

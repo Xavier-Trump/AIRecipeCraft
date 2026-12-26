@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { batchKey, nextSession } from './generation.ts'
 import { readLegacy } from './legacy.ts'
-import { assess, forVariant, menus, restorePreview } from './plan.ts'
+import { assess, forVariant, mealDetails, menus, restorePreview, withMealChanges } from './plan.ts'
 import { backup, emptyWorkspace, historyRow, mergeLegacy, previousBatch, readBackup } from './workspace.ts'
 
 const quick = menus[0]
@@ -71,4 +71,23 @@ test('a restored AI history hit keeps version IDs and never crosses into the fre
   assert.equal(reused.menu.recipes.length, 6)
   restored.history = []
   assert.equal(previousBatch(restored, quick, 'deepseek', key), undefined)
+})
+
+test('coordinated swaps deduct shared stock once and retain the exact bookmarked dish after undo', () => {
+  const work = emptyWorkspace()
+  const fridge = menus[1]
+  const plan = work.preview.plans.fridge
+  const [tofu, greens] = fridge.recipes
+  plan.selected = [tofu.id, greens.id]
+  const id = 'meal-' + crypto.randomUUID()
+  const version = { ...tofu, alternative: { ...tofu.alternative!, id } }
+  plan.meal = withMealChanges(plan, [version])
+  plan.favorites.push(id)
+  const restored = readBackup(JSON.parse(backup(work))).preview.plans.fridge
+  assert.deepEqual(mealDetails(fridge, restored).gaps.map(row => [row.name, row.amount]), [['青菜', 50]])
+  restored.meal!.active = restored.meal!.undo!.active
+  assert.deepEqual(mealDetails(fridge, restored).gaps.map(row => [row.name, row.amount]), [['白菜', 100]])
+  const saved = forVariant(restored, tofu, restored.favorites[0])
+  assert.equal(assess(tofu, saved).variant, id)
+  assert.equal(assess(tofu, restored).name, '白菜豆腐汤')
 })

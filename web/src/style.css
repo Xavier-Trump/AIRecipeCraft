@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./MealSwap.tsx";
 
 @theme {
   --color-pine: #316d51;
@@ -39,7 +40,7 @@
 .shell { width: min(90%, 78.75rem); margin: 0 auto; padding: 0 0 3rem }
 .site-header { height: 6.125rem; padding-bottom: 0.75rem; position: relative }
 .brand { font-weight: 800; font-size: 1.375rem; letter-spacing: -.65px; gap: 0.5625rem }
-.brand i { width: 2.9375rem; aspect-ratio: 1; border-radius: 50%; background: url(./images/duo.webp) 24% 26% / 214% auto; border: 2px solid white; box-shadow: 0 2px 0.4375rem #75673c25 }
+.brand i { width: 2.9375rem; aspect-ratio: 1; flex: none; background: url(./images/dog.svg?no-inline) center / contain no-repeat }
 .badges { gap: 0.625rem }
 .badges > * { background: #ffffffcf; border-radius: 1.5rem; padding: 0.375rem 0.6875rem; font-size: 0.75rem; box-shadow: 0 2px 0.5rem #503b200d }
 nav { gap: 0.5rem; font-size: 0.875rem; font-weight: 600 }
@@ -353,7 +354,10 @@ nav em { color: white; display: grid; place-items: center; width: 1.1875rem; hei
   .saved h1 { border-radius: 15px }
 }
 @media (max-width: 370px) {
-  .brand i { display: none }
+  .brand i { width: 25px }
+  .mode-description { display: none }
+  .site-header { padding-inline: 8px }
+  .badges > * { padding-inline: 5px }
   .badges button { gap: 3px }
   .brand { font-size: 14px }
   .results, .saved, .pantry-body { padding-inline: 10px }

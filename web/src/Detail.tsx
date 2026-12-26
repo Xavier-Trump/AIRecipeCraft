@@ -4,7 +4,7 @@ import { Button } from './ui/button'
 import { Icon } from './Icon'
 import { Notes } from './Notes'
 import { Photo, Tag, Heart } from './Kitchen'
-import { prepare, quantity, summary, toggle, type Dish, type Recipe, type Plan } from './plan'
+import { currentDish, mealVersion, prepare, quantity, summary, toggle, type Dish, type Recipe, type Plan } from './plan'
 import { download } from './download'
 import { recipeText } from './recipeText'
 import { calculate } from './meal'
@@ -20,13 +20,14 @@ export function Detail({ recipe, selected, plan, update, back, locked, raw, pick
     swap.current?.scrollIntoView({ block: 'center' })
   }
   const { id } = recipe
-  const dish = prepare(recipe, plan.swapped.includes(id))
+  const changed = mealVersion(recipe, plan)
+  const dish = currentDish(recipe, plan)
   const picked = selected.some(item => item.variant === dish.variant)
   const gaps = calculate(dish.needs, plan.stock)
-  const alternative = recipe.alternative
-  const original = alternative && recipe.needs.find(item => item.name === alternative.from)
+  const alternative = dish.alternative
+  const original = alternative && (changed ?? recipe).needs.find(item => item.name === alternative.from)
   const forecast = alternative && original
-    ? calculate([...selected.filter(item => item.id !== id), prepare(recipe, true)].flatMap(item => item.needs), plan.stock)
+    ? calculate([...selected.filter(item => item.id !== id), prepare(changed ?? recipe, true)].flatMap(item => item.needs), plan.stock)
     : null
   const scope = picked ? '本餐合计' : selected.length ? '加入本餐后' : '单做这道菜'
   const cooked = plan.cooked.includes(dish.variant)
@@ -83,12 +84,13 @@ export function Detail({ recipe, selected, plan, update, back, locked, raw, pick
       <h2><Icon name="steps" size={21} />烹饪步骤</h2>
       {!dish.steps.length && <p className="muted">旧版记录缺少烹饪步骤。</p>}
       <ol>{dish.steps.map((step, index) => <li key={index}><b>{index + 1}</b>{step}</li>)}</ol>
-      <Notes key={dish.variant} demo={demo} name={dish.name} review={plan.reviews[dish.variant]}
+      <Notes key={dish.variant} demo={demo && !changed} name={dish.name} review={plan.reviews[dish.variant]}
         onSave={review => update({ reviews: { ...plan.reviews, [dish.variant]: review } })} />
       {alternative && original && forecast && <section className="swap" ref={swap} tabIndex={-1}>
         <div className="between">
           <h3><Icon name="bulb" size={20} />智能替代方案</h3>
-          {!locked && <Button variant="outline" size="sm" className="text-pine rounded-lg border-green-600/60"
+          {changed && !locked && <a className="link" href="#meal">查看整餐替换</a>}
+          {!changed && !locked && <Button variant="outline" size="sm" className="text-pine rounded-lg border-green-600/60"
             aria-pressed={dish.swapped} onClick={() => update({ swapped: toggle(plan.swapped, id) })}>
             {dish.swapped ? '撤销替代' : '采纳替代'}
           </Button>}

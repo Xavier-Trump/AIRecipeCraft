@@ -12,7 +12,7 @@ assert(entries.length === 2 && entries.some(e => e.isDirectory() && e.name === '
 const assets = readdirSync(join(root, 'assets'), { withFileTypes: true })
 const files = new Map()
 for (const asset of assets) {
-  const match = /^([a-z-]+)-[A-Za-z0-9_-]{8}\.(css|js|webp)$/.exec(asset.name)
+  const match = /^([a-z-]+)-[A-Za-z0-9_-]{8}\.(css|js|webp|svg)$/.exec(asset.name)
   assert(asset.isFile() && match, 'Unexpected preview asset')
   const key = match[1] + '.' + match[2]
   assert(!files.has(key), 'Duplicate asset: ' + key)
@@ -20,8 +20,8 @@ for (const asset of assets) {
 }
 
 const dishes = menus.flatMap(menu => menu.recipes.map(recipe => 'dish-' + recipe.id + '.webp'))
-const backgrounds = ['duo', 'phone', 'garden', 'market', 'supper'].map(name => name + '.webp')
-const expected = ['index.js', 'index.css', ...dishes, ...backgrounds]
+const backgrounds = ['phone', 'garden', 'market', 'supper'].map(name => name + '.webp')
+const expected = ['index.js', 'index.css', 'dog.svg', ...dishes, ...backgrounds]
 assert(expected.length === files.size && expected.every(name => files.has(name)), 'Missing or extra preview assets')
 
 const html = readFileSync(join(root, 'index.html'), 'utf8')
@@ -40,6 +40,9 @@ for (const [, url] of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
   assert(filenames.has(name), 'Invalid CSS resource path')
   urls.add(name)
 }
+const logo = files.get('dog.svg')
+assert(referenced.has(logo) && urls.has(logo), 'Header and favicon must use the same logo')
+assert.deepEqual(readFileSync(join(root, 'assets', logo)), readFileSync(new URL('./src/images/dog.svg', import.meta.url)))
 for (const key of backgrounds) assert(urls.has(files.get(key)), 'Missing background: ' + key)
 for (const key of dishes) {
   const name = files.get(key)

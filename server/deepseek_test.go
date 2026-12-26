@@ -234,3 +234,43 @@ func TestDeepSeekRejectsContradictoryRecipes(t *testing.T) {
 		t.Fatal("accepted fried rice with no rice")
 	}
 }
+
+func TestMealChangesAreAtomic(t *testing.T) {
+	input := a04Request()
+	input.Source, input.Restrictions = "deepseek", "少盐"
+	dishes := lightRecipes(t)
+	dishes[1].Alternative = &alternative{
+		Name: "蒸豆腐", Alias: "白玉", Time: 15, From: "鸡蛋", To: ingredient{Name: "嫩豆腐", Amount: testAmount(200), Unit: "g"},
+		Reason: "留出鸡蛋", Adjust: "改蒸豆腐", Flavor: "清淡", Steps: []string{"嫩豆腐加盐蒸10分钟"},
+	}
+	changes := []mealChange{}
+	for i, dish := range dishes[:2] {
+		changes = append(changes, mealChange{Index: i + 1, Alternative: *dish.Alternative})
+		dish.Alternative = nil
+		input.Meal = append(input.Meal, mealDish{Recipe: dish, Swapped: i == 1})
+	}
+	input.Meal[1].Recipe.Servings = 4
+	if err := input.validate(); err != "" {
+		t.Fatal(err)
+	}
+	call := func(rows []mealChange) response {
+		return modelResult(input, modelReply(t, map[string]any{"changes": rows}, modelUsage{}))
+	}
+	out := call(changes)
+	if out.Status != 200 || len(out.Recipes) != 2 || out.Recipes[1].Servings != 4 || out.Recipes[0].ID != input.Meal[0].Recipe.ID {
+		t.Fatal(out.Issues, out.Code)
+	}
+	for _, rows := range [][]mealChange{{}, {changes[0], changes[0]}, {changes[0], {Index: 3}}, {changes[0], {Index: 2}}} {
+		if out := call(rows); out.Code != "no_meal_changes" || len(out.Recipes) > 0 {
+			t.Fatal(out.Code)
+		}
+	}
+	input.Meal[1].Recipe.ID = input.Meal[0].Recipe.ID
+	if input.validate() == "" {
+		t.Fatal("accepted duplicate dish")
+	}
+	input.Meal = input.Meal[:1]
+	if input.validate() == "" {
+		t.Fatal("accepted single dish")
+	}
+}

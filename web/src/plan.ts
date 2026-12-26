@@ -13,7 +13,13 @@ export type Recipe = Omit<SampleRecipe, 'needs' | 'alternative'> & {
   alternative?: Omit<SampleRecipe['alternative'], 'to'> & { to: Ingredient }
 }
 export type Menu = Omit<Sample, 'recipes' | 'stock'> & { recipes: Recipe[]; stock: Ingredient[] }
+export type MealVersions = {
+  recipes: Recipe[]
+  active: string[]
+  undo?: { active: string[]; shopping: ShoppingState }
+}
 export type Plan = Filters & {
+  meal?: MealVersions
   stock: Ingredient[]
   selected: string[]
   swapped: string[]
@@ -47,8 +53,33 @@ export function prepare(recipe: Recipe, swapped: boolean) {
 
 export type Dish = ReturnType<typeof prepare>
 
+// Keep a snapshot per accepted variant so a bookmark survives a later undo.
+export function withMealChanges(plan: Plan, changes: Recipe[]): MealVersions {
+  const previous = plan.meal ?? { recipes: [], active: [] }
+  const active = previous.recipes.filter(row => previous.active.includes(row.alternative!.id)
+    && !changes.some(change => change.id === row.id)).map(row => row.alternative!.id)
+  const recipes = previous.recipes.filter(row => {
+    const id = row.alternative!.id
+    return previous.active.includes(id) || plan.favorites.includes(id) || plan.cooked.includes(id) || plan.reviews[id]
+  })
+  return {
+    recipes: [...recipes, ...changes], active: [...active, ...changes.map(row => row.alternative!.id)],
+    undo: { active: previous.active, shopping: plan.shopping },
+  }
+}
+
+export function mealVersion(recipe: Recipe, plan: Plan) {
+  const meal = plan.meal
+  return meal?.recipes.find(row => row.id === recipe.id && row.alternative && meal.active.includes(row.alternative.id))
+}
+
+export function currentDish(recipe: Recipe, plan: Plan) {
+  const changed = mealVersion(recipe, plan)
+  return changed ? prepare(changed, true) : prepare(recipe, plan.swapped.includes(recipe.id))
+}
+
 export function assess(recipe: Recipe, plan: Plan) {
-  const dish = prepare(recipe, plan.swapped.includes(recipe.id))
+  const dish = currentDish(recipe, plan)
   return { ...dish, gaps: calculate(dish.needs, plan.stock) }
 }
 
@@ -89,7 +120,11 @@ export function summary(gaps: Gap[]) {
 export function forVariant(plan: Plan, recipe: Recipe, variant: string) {
   const swapped = plan.swapped.filter(id => id !== recipe.id)
   if (recipe.alternative?.id === variant) swapped.push(recipe.id)
-  return { ...plan, swapped }
+  if (!plan.meal) return { ...plan, swapped }
+  const { recipes } = plan.meal
+  const active = recipes.filter(row => row.alternative && (row.id === recipe.id
+    ? row.alternative.id === variant : plan.meal!.active.includes(row.alternative.id))).map(row => row.alternative!.id)
+  return { ...plan, swapped, meal: { ...plan.meal, active } }
 }
 
 export const storageKey = 'aiRecipeCraft.v2.sample.1'
@@ -98,16 +133,18 @@ export function restoreStock(menu: Menu, saved: Ingredient[]) {
   return readInventory(saved, menu.stock)
 }
 
-export function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boolean): Plan {
+export function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boolean, meal?: MealVersions): Plan {
   const plan = freshPlan(menu)
   if (!saved) return plan
+  if (meal) plan.meal = meal
   const ids = menu.recipes.map(recipe => recipe.id)
   for (const key of ['selected', 'swapped'] as const) {
     const stored = saved[key]
     if (Array.isArray(stored)) plan[key] = ids.filter(id => stored.includes(id))
   }
   for (const recipe of menu.recipes) {
-    for (const id of [recipe.id, recipe.alternative?.id]) {
+    const versions = meal?.recipes.filter(row => row.id === recipe.id).map(row => row.alternative?.id) ?? []
+    for (const id of [recipe.id, recipe.alternative?.id, ...versions]) {
       if (!id) continue
       for (const key of ['favorites', 'cooked'] as const) {
         if (Array.isArray(saved[key]) && saved[key].includes(id)) plan[key].push(id)

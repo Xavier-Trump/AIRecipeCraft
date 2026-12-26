@@ -121,7 +121,25 @@ function check(condition: unknown): asserts condition {
 function readPlan(menu: Menu, plan: Plan) {
   check(plan && Array.isArray(plan.stock) && strings(plan.selected) && strings(plan.swapped) &&
     strings(plan.favorites) && strings(plan.cooked) && plan.reviews && plan.shopping?.edits)
-  const restored = restorePlan(menu, plan, true)
+  const meal = plan.meal
+  if (meal) {
+    check(Array.isArray(meal.recipes))
+    const variants = new Set<string>()
+    for (const item of meal.recipes) {
+      const base = menu.recipes.find(row => row.id === item?.id)
+      check(base && validRecipe(item, base.servings) && item.alternative)
+      const alt = item.alternative
+      check(/^meal-[a-f0-9-]+$/.test(alt.id) && !variants.has(alt.id) && item.needs.some(row => row.name === alt.from))
+      variants.add(alt.id)
+    }
+    for (const active of [meal.active, meal.undo?.active ?? []]) {
+      check(strings(active) && active.every(id => variants.has(id)))
+      const selected = meal.recipes.filter(row => active.includes(row.alternative!.id))
+      check(new Set(selected.map(row => row.id)).size === active.length)
+    }
+    if (meal.undo) check(strings(meal.undo.active) && meal.undo.shopping?.edits)
+  }
+  const restored = restorePlan(menu, plan, true, meal)
   for (const key of ['stock', 'selected', 'favorites', 'swapped', 'cooked'] as const) {
     check(restored[key].length === plan[key].length)
   }
