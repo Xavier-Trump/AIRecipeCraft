@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './ui/button'
 import { Icon } from './Icon'
-import { combinedAmount, type Ingredient, type Gap } from './meal'
-import { ingredientName, menus, quantity, summary, units, type Candidate, type Dish, type Menu, type Plan } from './plan'
+import { InventoryManager, type LibraryProps } from './Combinations'
+import { StockEditor } from './StockEditor'
+import { defaultFilters, matchesFilters, cuisines, flavors, levels, restoreFilters, type Filters } from './filters'
+import { hasMain } from './inventory'
+import type { Ingredient, Gap } from './meal'
+import { menus, quantity, summary, type Candidate, type Dish, type Menu, type Plan } from './plan'
 
 const emoji: Record<string, string> = {
   鸡蛋: '🥚', 番茄: '🍅', 青椒: '🫑', 熟米饭: '🍚', 小葱: '🌱',
@@ -13,83 +17,10 @@ function sampleIngredients(menu: Menu) {
   const ingredients = new Map<string, string>()
   for (const recipe of menu.recipes) {
     for (const item of [...recipe.needs, recipe.alternative.to]) {
-      if (!menu.stock.some(stock => stock.staple && stock.name === item.name)) {
-        ingredients.set(item.name, item.unit)
-      }
+      ingredients.set(item.name, item.unit)
     }
   }
   return ingredients
-}
-
-function StockEditor({ item, menu, stock, options, close, save }: {
-  item: Ingredient | null; menu: Menu; stock: Ingredient[]; options: Map<string, string>
-  close: () => void; save: (items: Ingredient[]) => void
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [input, setInput] = useState(item?.name ?? '')
-  const [value, setValue] = useState(String(item?.amount ?? ''))
-  const [customUnit, setUnit] = useState(item?.unit)
-  const name = ingredientName(input)
-  const existing = stock.find(row => row.name === name)
-  const unit = customUnit ?? existing?.unit ?? options.get(name) ?? 'g'
-  const amount = value === '' ? null : Number(value)
-  const total = existing && !item ? combinedAmount(existing, { name, unit, amount }) : null
-  const removable = item && !menu.stock.some(row => row.name === name)
-  const suggestions = [...options.keys()].filter(label => name ? label.includes(name) : !stock.some(row => row.name === label))
-  const invalid = !name || existing?.staple || (amount !== null && (!Number.isFinite(amount) || amount < 0 || (!item && amount === 0)))
-  useEffect(() => { dialog.current?.showModal() }, [])
-
-  function finish(items: Ingredient[]) {
-    dialog.current?.close()
-    save(items)
-  }
-  function submit() {
-    if (invalid) return
-    const next = { name, unit, amount }
-    finish(existing ? stock.map(row => row === existing ? next : row) : [...stock, next])
-  }
-  return <dialog ref={dialog} onClose={close} className="editor" aria-labelledby="edit-title">
-    <form onSubmit={event => {
-      event.preventDefault()
-      submit()
-    }}>
-      <h2 id="edit-title">{item ? item.name + ' · 库存用量' : '添加食材'}</h2>
-      {!item && <>
-        <label htmlFor="ingredient-name" className="block mt-4 mb-2">食材名称</label>
-        <input id="ingredient-name" autoFocus required maxLength={30} placeholder="搜索或输入食材" value={input}
-          onChange={event => { setInput(event.target.value); setUnit(undefined) }} />
-        <div className="flex flex-wrap gap-2 mt-2">
-          {suggestions.filter(label => label !== name).map(label =>
-            <Button key={label} variant="outline" size="sm" onClick={() => { setInput(label); setUnit(undefined) }}>{label}</Button>)}
-        </div>
-        <div role="status" className="muted mt-2">
-          {existing?.staple ? name + '是本组常备食材。'
-            : existing ? '冰箱已有' + name + ' ' + quantity(existing) + '，可以修改现有用量。'
-            : name && !options.has(name) && !suggestions.length ? <>
-              本组预置菜谱暂未用到这种食材，可以先存入冰箱。
-              <button type="button" className="link" onClick={() => dialog.current?.close()}>返回示例</button>
-            </> : '可选本组菜谱和替代方案中的食材，也可以自行输入。'}
-        </div>
-      </>}
-      <div className="flex gap-2 my-4">
-        <input type="number" name="amount" aria-label="库存数量" min="0" step="any" inputMode="decimal"
-          autoFocus={!!item} value={value} onChange={event => setValue(event.target.value)} placeholder="数量未知" />
-        <select aria-label="库存单位" name="unit" value={unit} onChange={event => setUnit(event.target.value)}>
-          {units.map(unit => <option key={unit}>{unit}</option>)}
-        </select>
-      </div>
-      <p className="muted">{item ? '填 0 表示用完了，留空表示数量待确认。' : '数量可留空，填写时请用正数。'}</p>
-      <div className="flex flex-wrap justify-end gap-2 mt-6">
-        {removable && <Button variant="ghost" className="mr-auto text-chili" onClick={() => finish(stock.filter(row => row !== item))}>移除</Button>}
-        <Button variant="ghost" onClick={() => dialog.current?.close()}>取消</Button>
-        {existing && total !== null && !invalid && <Button variant="outline"
-          onClick={() => finish(stock.map(row => row === existing ? { ...row, amount: total } : row))}>
-          累加至 {total}{existing.unit}
-        </Button>}
-        <Button type="submit" disabled={invalid} variant="secondary">{item ? '保存用量' : existing ? '替换用量' : '加入冰箱'}</Button>
-      </div>
-    </form>
-  </dialog>
 }
 
 type KitchenProps = {
@@ -97,9 +28,10 @@ type KitchenProps = {
   candidates: Candidate[]
 }
 
-export function Pantry({ menu, plan, candidates, update, switchMenu, reset }: KitchenProps & {
+export function Pantry({ menu, plan, candidates, update, switchMenu, reset, ...library }: KitchenProps & LibraryProps & {
   switchMenu: (id: string) => void; reset: () => void
 }) {
+  const [manager, manage] = useState<'inventory' | 'list'>()
   const [editing, edit] = useState<Ingredient | null>()
   const addButton = useRef<HTMLButtonElement>(null)
   function saveStock(stock: Ingredient[]) {
@@ -108,10 +40,13 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset }: Ki
   }
   const options = sampleIngredients(menu)
   const items = plan.stock.filter(item => !item.staple)
+  const staples = plan.stock.filter(item => item.staple).map(item => item.name)
+  const stapleLabel = staples.filter(name => name !== '清水').map(name => name === '食用油' ? '油' : name)
+  stapleLabel.push('水')
   const unmatched = items.filter(item => !options.has(item.name))
   // Check each dish separately so a time filter or a change in ranking cannot hide a unit mismatch.
   const pending = candidates.flatMap(dish => dish.gaps).filter(gap => gap.status === 'confirm')
-  const uncertain = items.filter(item => pending.some(gap => gap.name === item.name))
+  const uncertain = new Map(pending.map(gap => [gap.name, gap]))
   return <section className="pantry panel">
     <div className="hero"><h1>冰箱里有啥做啥</h1></div>
     <div className="pantry-body">
@@ -127,32 +62,37 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset }: Ki
         </button>)}
       </div>
       <div className="ingredients-grid">
-        {items.map(item => <button key={item.name} className="stock-tile" data-pending={uncertain.includes(item)} onClick={() => edit(item)}>
+        {items.map((item, index) => <button key={item.name + ':' + index} className="stock-tile" data-pending={uncertain.has(item.name)} onClick={() => edit(item)}>
           <Icon name="edit" size={13} />
           <span aria-hidden="true">{Object.hasOwn(emoji, item.name) ? emoji[item.name] : '🥣'}</span>{item.name}
-          <small>{quantity(item)}{uncertain.includes(item) && <b>待确认</b>}</small>
+          <small>{quantity(item)}{uncertain.has(item.name) && <b>待确认</b>}</small>
         </button>)}
-        {items.length === 5 && <div className="stock-tile staple">
-          <span aria-hidden="true">🧂</span>油、盐、水<small>家里常备</small>
-        </div>}
+        {items.length % 3 === 2 && <button className="stock-tile staple" onClick={() => manage('inventory')}>
+          <span aria-hidden="true">🧂</span>{staples.length > 3 ? staples.length + ' 种' : stapleLabel.join('、')}<small>家里常备</small>
+        </button>}
+      </div>
+      <div className="inventory-tools">
+        <button onClick={() => manage('inventory')}><Icon name="filter" size={16} />食材与调料</button>
+        <button onClick={() => manage('list')}><Icon name="bookmark" size={16} />常用组合{library.combinations.length > 0 && ' · ' + library.combinations.length}</button>
       </div>
       <div role="status" className="stock-status">
+        {!hasMain(plan.stock) && <p className="hint pending-hint">请至少添加一种主料。</p>}
         {unmatched.length > 0 && <p className="hint unmatched">
-          {unmatched.map(item => item.name).join('、')}暂未匹配本组预置菜谱。
+          {[...new Set(unmatched.map(item => item.name))].join('、')}暂未匹配本组预置菜谱。
           <button className="link" onClick={() => saveStock(plan.stock.filter(item => !unmatched.includes(item)))}>移除未匹配项</button>
         </p>}
-        {uncertain.length ? uncertain.map(item => {
-          const amounts = pending.filter(gap => gap.name === item.name).map(gap => gap.needs.map(quantity).join(' + '))
-          return <p key={item.name} className="hint pending-hint"><Icon name="info" size={16} />
-            {item.name}待确认 · 菜谱需 {[...new Set(amounts)].join(' 或 ')}，库存 {quantity(item)}
+        {[...uncertain.values()].map(gap => {
+          const amounts = pending.filter(item => item.name === gap.name).map(item => item.needs.map(quantity).join(' + '))
+          return <p key={gap.name} className="hint pending-hint"><Icon name="info" size={16} />
+            {gap.name}待确认 · 菜谱需 {[...new Set(amounts)].join(' 或 ')}，库存 {gap.stock.map(quantity).join('、')}
           </p>
-        }) : <p className="hint"><Icon name="check" size={15} />
-          {items.length} 种食材 · {items.length === 5 ? '点食材改用量' : '食用油、盐和清水常备'}
-        </p>}
+        })}
       </div>
       <a className="mobile-cta" href="#ideas"><Icon name="spark" />体验示例 · 看看能做什么</a>
     </div>
-    {editing !== undefined && <StockEditor item={editing} menu={menu} stock={plan.stock} options={options}
+    {manager && <InventoryManager {...library} library={manager === 'list'} stock={plan.stock} options={options}
+      close={() => manage(undefined)} apply={stock => update({ stock })} />}
+    {editing !== undefined && <StockEditor item={editing} stock={plan.stock} options={options}
       close={() => edit(undefined)} save={saveStock} />}
   </section>
 }
@@ -201,11 +141,61 @@ export function RecipeCard({ dish, plan, favorite, pick }: CardProps) {
   </article>
 }
 
+const filterGroups = [
+  ['cuisine', '菜系', cuisines], ['flavor', '口味', flavors], ['level', '难度', levels],
+] as const
+
+function FilterEditor({ plan, apply, close }: {
+  plan: Plan; apply: (filters: Filters) => void; close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [draft, setDraft] = useState(() => restoreFilters(plan))
+  const [minutes, setMinutes] = useState(plan.limit ? String(plan.limit) : '')
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="editor filter-editor" aria-labelledby="filters-title" onClose={close}>
+    <form onSubmit={event => {
+      event.preventDefault()
+      apply({ ...draft, limit: Number(minutes) })
+      dialog.current?.close()
+    }}>
+      <div className="between">
+        <h2 id="filters-title">筛选本组菜谱</h2>
+        <Button variant="ghost" size="sm" onClick={() => { setDraft(defaultFilters); setMinutes('') }}>重置条件</Button>
+      </div>
+      {filterGroups.map(([key, title, values]) => <fieldset key={key}>
+        <legend>{title}</legend>
+        {['', ...values].map(value => <Button key={value} size="sm" aria-pressed={draft[key] === value}
+          variant={draft[key] === value ? 'secondary' : 'outline'} onClick={() => setDraft({ ...draft, [key]: value })}>
+          {value || '不限'}
+        </Button>)}
+      </fieldset>)}
+      <fieldset>
+        <legend>单道用时</legend>
+        {['', '15', '30', '60'].map(value => <Button key={value} size="sm" aria-pressed={minutes === value}
+          variant={minutes === value ? 'secondary' : 'outline'} onClick={() => setMinutes(value)}>
+          {value ? value + ' 分钟' : '不限'}
+        </Button>)}
+        <label className="flex items-center gap-3 text-sm mt-2">自定义上限
+          <input aria-label="自定义分钟" type="number" className="flex-1" placeholder="不限" min="1" step="1" max={Number.MAX_SAFE_INTEGER}
+            value={minutes} onChange={event => setMinutes(event.target.value)} />分钟
+        </label>
+      </fieldset>
+      <div className="editor-actions">
+        <Button variant="ghost" onClick={() => dialog.current?.close()}>取消</Button>
+        <Button variant="secondary" type="submit">应用筛选</Button>
+      </div>
+    </form>
+  </dialog>
+}
+
 export function Recommendations({ menu, plan, candidates, update, favorite, pick }: KitchenProps & {
   favorite: (id: string) => void; pick: (id: string) => void
 }) {
+  const [filtering, setFiltering] = useState(false)
+  const conditions = [plan.cuisine, plan.flavor, plan.level, plan.limit ? plan.limit + ' 分钟内' : ''].filter(Boolean)
+  const activeLimit = (value: number) => value ? plan.limit === value : conditions.length === 0
   const shown = candidates
-    .filter(dish => !plan.limit || dish.time <= plan.limit)
+    .filter(dish => matchesFilters(dish, plan))
     .map(dish => ({ dish, missing: dish.gaps.filter(gap => gap.status === 'buy').length, total: dish.gaps.length }))
   shown.sort((a, b) => {
     if (plan.order === 'time') return a.dish.time - b.dish.time
@@ -216,20 +206,27 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
     <div className="between"><h1>今天吃什么？</h1><a className="md:hidden link" href="#home">换食材</a></div>
     <p className="muted">{menu.label} · 2 人份 · {shown.length} 道推荐</p>
     <div className="filters">
-      {[0, 10, 15].map(value => <Button key={value} aria-pressed={plan.limit === value}
-        variant={plan.limit === value ? 'secondary' : 'outline'} onClick={() => update({ limit: value })}>
+      {[0, 10, 15].map(value => <Button key={value} aria-pressed={activeLimit(value)}
+        variant={activeLimit(value) ? 'secondary' : 'outline'} onClick={() => update(value ? { limit: value } : defaultFilters)}>
         {value ? value + ' 分钟内' : '全部'}
       </Button>)}
+      <Button variant="outline" className="more-filters" aria-label="更多筛选" onClick={() => setFiltering(true)}>
+        <Icon name="filter" size={17} /><span>更多筛选</span>
+      </Button>
       <select aria-label="菜谱排序" value={plan.order} onChange={event => update({ order: event.target.value })}>
         <option value="default">默认排序</option><option value="time">最快做好</option><option value="lack">最少补买</option>
       </select>
     </div>
+    {filtering && <FilterEditor plan={plan} apply={update} close={() => setFiltering(false)} />}
+    {conditions.length > 0 && <div className="active-filters">
+      {conditions.join(' · ')}<button className="link" onClick={() => update(defaultFilters)}>清除条件</button>
+    </div>}
     {shown.length ? <div className="recipes">
       {shown.map(({ dish }) => <RecipeCard key={dish.id} dish={dish} plan={plan}
         favorite={() => favorite(dish.id)} pick={() => pick(dish.id)} />)}
     </div> : <div className="empty panel">
-      <h2>暂时没有 {plan.limit} 分钟内的菜谱</h2>
-      <Button variant="ghost" onClick={() => update({ limit: 0 })}><Icon name="reset" />重置筛选</Button>
+      <h2>本组没有符合条件的菜谱</h2>
+      <Button variant="ghost" onClick={() => update(defaultFilters)}><Icon name="reset" />重置筛选</Button>
     </div>}
   </section>
 }

@@ -8,6 +8,7 @@ import { MealPage, MealSummary } from './MealPage'
 import { reconcile, type Impact } from './shopping'
 import { assess, freshPlan, loadPreview, mealDetails, menus, quantity, storageKey, toggle, type Plan } from './plan'
 import { Button } from './ui/button'
+import { defaultFilters } from './filters'
 
 const original = 'https://github.com/Xavier-Trump/AIRecipeCraft/tree/16615cd2c90ad542d3a78a336fe20fcf448e2b22'
 const tabs = [
@@ -165,9 +166,9 @@ function App() {
   function openResetDialog() {
     setPrompt({
       title: '重置两组示例？', action: '确认重置',
-      message: '两组示例将恢复初始库存和筛选条件，并清除本机预览中的选菜、替代、购物清单、收藏和评价。重置后无法撤销。',
+      message: '两组示例将恢复初始库存和筛选条件，并清除本机预览中的选菜、替代、购物清单、常用组合、收藏和评价。重置后无法撤销。',
       accept: () => setPreview({
-        active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])),
+        version: 2, combinations: [], active: menus[0].id, plans: Object.fromEntries(menus.map(item => [item.id, freshPlan(item)])),
       }),
     })
   }
@@ -201,11 +202,13 @@ function App() {
         })}</div> : <div className="empty panel"><h2>还没有收藏的菜谱</h2><a className="link" href="#ideas">去看看推荐 →</a></div>}
       </main> : <main className={page === 'ideas' ? 'kitchen show-ideas' : 'kitchen'}>
         <Pantry menu={menu} plan={plan} candidates={candidates} update={update}
+          combinations={preview.combinations}
+          saveCombinations={combinations => setPreview(current => ({ ...current, combinations }))}
           switchMenu={active => setPreview({ ...preview, active })} reset={openResetDialog} />
         <div className="results">
           <Recommendations menu={menu} plan={plan} candidates={candidates} update={update} favorite={favorite} pick={pick} />
           <MealSummary dishes={dishes} gaps={gaps} remove={pick} menu={menu}
-            onExample={selected => update({ selected, limit: 0 })} />
+            onExample={selected => update({ selected, ...defaultFilters })} />
           {dishes.length > 0 && <div className="mobile-summary">
             <div aria-live="polite"><strong>本餐已选 {dishes.length} 道</strong><br /><Tag gaps={gaps} /></div>
             <a href="#meal" className="cta"><Icon name="meal" />查看本餐</a>

@@ -17,6 +17,8 @@ const icons = {
   steps:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
   bulb:'M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7Z',
   info:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20ZM12 11v6m0-10v.3',
+  filter:'M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4z',
+  bookmark:'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4Z',
   link:'M7 17 18 6M8 6h10v10'
 };
 

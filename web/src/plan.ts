@@ -2,25 +2,26 @@ import menus from './menus.json' with { type: 'json' }
 import { calculate, type Ingredient, type Gap } from './meal.ts'
 import { restoreShopping, type ShoppingState } from './shopping.ts'
 import type { Review } from './Notes'
+import { defaultFilters, restoreFilters, type Filters } from './filters.ts'
+import { readCombinations, readInventory } from './inventory.ts'
 
 export { menus }
 export type Menu = typeof menus[number]
 export type Recipe = Menu['recipes'][number]
-export type Plan = {
+export type Plan = Filters & {
   stock: Ingredient[]
   selected: string[]
   swapped: string[]
   favorites: string[]
   reviews: Record<string, Review>
   shopping: ShoppingState
-  limit: number
   order: string
 }
 
 export function freshPlan(menu: Menu): Plan {
   return {
     stock: menu.stock, selected: [], swapped: [], favorites: [], reviews: {},
-    shopping: { cleared: false, edits: {} }, limit: 0, order: 'default',
+    shopping: { cleared: false, edits: {} }, ...defaultFilters, order: 'default',
   }
 }
 
@@ -54,8 +55,9 @@ export function mealDetails(menu: Menu, plan: Plan) {
   return { candidates, dishes, gaps }
 }
 
-export function quantity({ amount, unit }: Pick<Ingredient, 'amount' | 'unit'>) {
-  return amount === null ? '数量未知' : String(amount) + unit
+export function quantity({ amount, unit, state }: Pick<Ingredient, 'amount' | 'unit' | 'state'>) {
+  const label = amount === null ? '数量未知' : String(amount) + unit
+  return state ? state + ' ' + label : label
 }
 
 export function summary(gaps: Gap[]) {
@@ -70,29 +72,13 @@ export function summary(gaps: Gap[]) {
   return parts.join(' · ')
 }
 
-export const units = ['个', '根', '瓣', 'g', 'kg', 'mL', 'L']
 export const storageKey = 'aiRecipeCraft.v2.sample.1'
 
-export function ingredientName(value: string) {
-  const name = value.trim()
-  return name === '西红柿' ? '番茄' : name
+export function restoreStock(menu: Menu, saved: Ingredient[]) {
+  return readInventory(saved, menu.stock)
 }
 
-export function restoreStock(menu: Menu, saved: Ingredient[]): Ingredient[] {
-  // Start from the sample so old or incomplete records still include its staples.
-  const items = new Map<string, Ingredient>(menu.stock.map(item => [item.name, item]))
-  for (const row of saved) {
-    if (typeof row?.name !== 'string' || !units.includes(row.unit)) continue
-    const name = ingredientName(row.name)
-    if (!name || name.length > 30 || items.get(name)?.staple) continue
-    const { amount, unit } = row
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) continue
-    items.set(name, { name, amount, unit })
-  }
-  return [...items.values()]
-}
-
-function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
+function restorePlan(menu: Menu, saved: Partial<Plan> | undefined, complete: boolean): Plan {
   const plan = freshPlan(menu)
   if (!saved) return plan
   const ids = menu.recipes.map(recipe => recipe.id)
@@ -109,9 +95,11 @@ function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
       }
     }
   }
-  if (saved.limit === 10 || saved.limit === 15) plan.limit = saved.limit
+  Object.assign(plan, restoreFilters(saved))
   if (saved.order === 'time' || saved.order === 'lack') plan.order = saved.order
-  if (Array.isArray(saved.stock)) plan.stock = restoreStock(menu, saved.stock)
+  if (Array.isArray(saved.stock)) {
+    plan.stock = complete ? readInventory(saved.stock) : restoreStock(menu, saved.stock)
+  }
   if (plan.selected.length && saved.shopping) {
     plan.shopping = restoreShopping(saved.shopping, mealDetails(menu, plan).gaps)
   }
@@ -119,7 +107,7 @@ function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
 }
 
 export function loadPreview() {
-  let saved: { active?: string; plans?: Record<string, Partial<Plan>> } | null = null
+  let saved: { version?: number; combinations?: unknown; active?: string; plans?: Record<string, Partial<Plan>> } | null = null
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
   } catch {
@@ -127,6 +115,6 @@ export function loadPreview() {
   }
   const active = menus.find(menu => menu.id === saved?.active)?.id ?? menus[0].id
   const plans: Record<string, Plan> = {}
-  for (const menu of menus) plans[menu.id] = restorePlan(menu, saved?.plans?.[menu.id])
-  return { active, plans }
+  for (const menu of menus) plans[menu.id] = restorePlan(menu, saved?.plans?.[menu.id], saved?.version === 2)
+  return { version: 2, active, plans, combinations: readCombinations(saved?.combinations) }
 }
