@@ -3,6 +3,7 @@ import { Button } from './ui/button'
 import { Icon } from './Icon'
 import { InventoryManager, type LibraryProps } from './Combinations'
 import { StockEditor } from './StockEditor'
+import { RecipeSort } from './RecipeSort'
 import { defaultFilters, matchesFilters, cuisines, flavors, levels, restoreFilters, type Filters } from './filters'
 import { hasMain } from './inventory'
 import type { Ingredient, Gap } from './meal'
@@ -213,9 +214,7 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
       <Button variant="outline" className="more-filters" aria-label="更多筛选" onClick={() => setFiltering(true)}>
         <Icon name="filter" size={17} /><span>更多筛选</span>
       </Button>
-      <select aria-label="菜谱排序" value={plan.order} onChange={event => update({ order: event.target.value })}>
-        <option value="default">默认排序</option><option value="time">最快做好</option><option value="lack">最少补买</option>
-      </select>
+      <RecipeSort value={plan.order} onChange={order => update({ order })} />
     </div>
     {filtering && <FilterEditor plan={plan} apply={update} close={() => setFiltering(false)} />}
     {conditions.length > 0 && <div className="active-filters">
