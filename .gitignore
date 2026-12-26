@@ -1,8 +1,16 @@
 # API 配置文件
 api.config.js
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
 
 # 本地存储
 .DS_Store
+desktop.ini
+/output/
 .vscode/
 .idea/
 *.swp
