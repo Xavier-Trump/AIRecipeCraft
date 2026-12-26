@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -112,11 +113,32 @@ func candidates(r request, raw []byte) ([]recipe, []string) {
 	issues := []string{}
 	ids := map[string]bool{}
 	seen := map[string]bool{}
+	prefix := ""
+	if r.Source == "deepseek" {
+		prefix = "ai-" + strings.ToLower(rand.Text())
+	}
 	for index, row := range rows {
 		var dish recipe
 		if json.Unmarshal(row, &dish) != nil {
 			issues = append(issues, fmt.Sprintf("recipes[%d].invalid_format", index))
 			continue
+		}
+		if prefix != "" {
+			dish.ID = fmt.Sprintf("%s-%d", prefix, index)
+			for i := range dish.Needs {
+				matchStock(&dish.Needs[i], r.Stock)
+			}
+			if !validIngredients(dish.Name, dish.Needs, dish.Steps, r.Stock) {
+				issues = append(issues, fmt.Sprintf("recipes[%d].inconsistent_ingredients", index))
+				continue
+			}
+			if !fitsTime(dish.Steps, dish.Time) {
+				issues = append(issues, fmt.Sprintf("recipes[%d].invalid_duration", index))
+				continue
+			}
+			if dish.Alternative != nil && !validReplacement(dish.Alternative, dish, r.Stock) {
+				dish.Alternative = nil
+			}
 		}
 		if reason := dish.validate(r); reason != "" {
 			issues = append(issues, fmt.Sprintf("recipes[%d].%s", index, reason))

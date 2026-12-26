@@ -1,9 +1,9 @@
 import { freshPlan, menus, quantity, restorePlan, restorePreview, storageKey, type Menu, type Plan, type Recipe } from './plan.ts'
 import { readCombinations, type Combination } from './inventory.ts'
-import { validRecipe, type Session } from './generation.ts'
+import { sessionId, validRecipe, type Batch, type GenerationSource, type Session } from './generation.ts'
 import type { LegacyEntry, readLegacy } from './legacy.ts'
 
-export type HistoryRow = { id: string; time: string; input: string; group: string; ids: string[] }
+export type HistoryRow = { key?: string; id: string; time: string; input: string; group: string; ids: string[] }
 export type Personal = {
   entries: Pick<LegacyEntry, 'recipe' | 'raw'>[]
   pending: string[]
@@ -15,6 +15,7 @@ export type Workspace = {
   sessions: Record<string, Session>
   personal: Personal
   history: HistoryRow[]
+  aiCombinations: Combination[]
 }
 
 export const localKey = 'aiRecipeCraft.v2.workspace.1'
@@ -28,7 +29,7 @@ export function personalMenu(personal: Personal): Menu {
 export function emptyWorkspace(preview = restorePreview()): Workspace {
   const plan = freshPlan(menus[0])
   plan.stock = preview.plans[preview.active].stock
-  return { preview, sessions: {}, history: [], personal: { entries: [], pending: [], combinations: [], plan } }
+  return { preview, sessions: {}, history: [], aiCombinations: [], personal: { entries: [], pending: [], combinations: [], plan } }
 }
 
 export function historyRow(session: Session): HistoryRow {
@@ -36,9 +37,31 @@ export function historyRow(session: Session): HistoryRow {
   const stock = plan.stock.map(item => item.name + (item.staple ? '常备' : ' ' + quantity(item)))
   const conditions = [batch.recipes[0].servings + ' 人份', plan.cuisine, plan.flavor, plan.level,
     plan.limit && plan.limit + ' 分钟内'].filter(Boolean)
-  return { id: crypto.randomUUID(), time: new Date().toLocaleString('zh-CN'), group: menu.id,
+  return { id: crypto.randomUUID(), key: batch.key, time: new Date().toLocaleString('zh-CN'), group: menu.id,
     ids: menu.recipes.slice(0, batch.recipes.length).map(item => item.id),
     input: conditions.join(' · ') + ' ｜ ' + stock.join('、') }
+}
+
+export function historyLabel(group: string) {
+  if (group === 'personal') return '旧版记录'
+  return group.startsWith('ai-') ? 'DeepSeek' : '本地演示'
+}
+
+export function previousBatch(work: Workspace, sample: Menu, source: GenerationSource, key: string): Batch | undefined {
+  const group = sessionId(sample, source)
+  const session = work.sessions[group]
+  if (!session) return
+  const { batch, menu } = session
+  if (batch.key === key && batch.recipes.length >= 3) return batch
+  const row = work.history.find(item => item.group === group && item.key === key)
+  if (!row || row.ids.length < 3 || row.ids.length > 5) return
+  const recipes = row.ids.map(id => {
+    const dish = menu.recipes.find(item => item.id === id)!
+    const rawId = id.slice((group + ':' + dish.servings + ':').length)
+    const alternative = dish.alternative && { ...dish.alternative, id: rawId + '-alt' }
+    return { ...dish, id: rawId, alternative }
+  })
+  return { key, source, time: row.time, reused: true, recipes }
 }
 
 export function mergeLegacy(work: Workspace, source: ReturnType<typeof readLegacy>) {
@@ -111,9 +134,11 @@ function readPlan(menu: Menu, plan: Plan) {
 // Reconstruct menus from known groups, validate references before replacing any state.
 export function readBackup(data: unknown): Workspace {
   check(data && typeof data === 'object' && 'format' in data && data.format === format && 'work' in data)
-  const { preview, personal, sessions, history } = data.work as Workspace
+  const { preview, personal, sessions, history, aiCombinations = [] } = data.work as Workspace
   check(preview?.version === 2 && Array.isArray(history) && Array.isArray(personal?.entries) && strings(personal.pending))
   const result = emptyWorkspace(restorePreview(preview))
+  result.aiCombinations = readCombinations(aiCombinations)
+  check(result.aiCombinations.length === aiCombinations.length)
   check(result.preview.combinations.length === preview.combinations.length)
   for (const menu of menus) result.preview.plans[menu.id] = readPlan(menu, preview.plans[menu.id])
   check(personal.entries.every(entry => entry && validLegacy(entry.recipe) && strings(entry.raw)))
@@ -123,8 +148,10 @@ export function readBackup(data: unknown): Workspace {
   result.personal = { entries: personal.entries, pending: personal.pending, combinations, plan: readPlan(library, personal.plan) }
   const groups: Menu[] = [library]
   for (const [key, session] of Object.entries(sessions)) {
-    const sample = menus.find(item => 'local-' + item.id === key)
     const { menu, batch } = session
+    const source = batch.source ?? 'fixture'
+    check(source === 'fixture' || source === 'deepseek')
+    const sample = menus.find(item => sessionId(item, source) === key)
     check(sample && menu.id === key && Array.isArray(menu.recipes) && menu.recipes.every(item =>
       item && validRecipe(item, item.servings) && Number.isSafeInteger(item.servings) && item.servings > 0 &&
       item.id.startsWith(key + ':' + item.servings + ':') && /^[a-z0-9:-]+$/.test(item.id) &&
@@ -132,7 +159,7 @@ export function readBackup(data: unknown): Workspace {
     check(batch && typeof batch.key === 'string' && typeof batch.time === 'string' && Array.isArray(batch.recipes)
       && batch.recipes.length >= 1 && batch.recipes.length <= 5 && batch.recipes.every((item, i) =>
         item && validRecipe(item, item.servings) && menu.recipes[i]?.id === key + ':' + item.servings + ':' + item.id))
-    const restored = { ...sample, id: key, source: 'fixture', recipes: menu.recipes }
+    const restored = { ...sample, id: key, source, recipes: menu.recipes }
     result.sessions[key] = { menu: restored, batch, plan: readPlan(restored, session.plan) }
     groups.push(restored)
   }
@@ -186,6 +213,7 @@ export function loadWorkspace(local: boolean) {
           work.personal = { entries, plan: restorePlan(menu, recovered.plan, true),
             combinations: readCombinations(recovered.combinations), pending: strings(recovered.pending) ? recovered.pending : [] }
         }
+        work.aiCombinations = readCombinations(saved?.aiCombinations)
         if (Array.isArray(saved?.history)) work.history = readableHistory(work, saved.history)
         if (work.sessions[saved?.preview?.active] || saved?.preview?.active === 'personal') work.preview.active = saved.preview.active
         return { work, damaged: true }

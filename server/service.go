@@ -11,12 +11,13 @@ import (
 type provider func(context.Context, request) ([]byte, error)
 
 type response struct {
-	Status    int      `json:"-"`
-	RequestID string   `json:"requestId"`
-	Source    string   `json:"source,omitempty"`
-	Recipes   []recipe `json:"recipes,omitempty"`
-	Issues    []string `json:"issues"`
-	Code      string   `json:"code,omitempty"`
+	Usage     *modelUsage `json:"usage,omitempty"`
+	Status    int         `json:"-"`
+	RequestID string      `json:"requestId"`
+	Source    string      `json:"source,omitempty"`
+	Recipes   []recipe    `json:"recipes,omitempty"`
+	Issues    []string    `json:"issues"`
+	Code      string      `json:"code,omitempty"`
 }
 
 func failure(id string, status int, code string, issues ...string) response {
@@ -43,6 +44,7 @@ type operation struct {
 }
 
 type service struct {
+	model      *service
 	generate   provider
 	limits     limits
 	mu         sync.Mutex
@@ -144,7 +146,15 @@ func (s *service) run(ctx context.Context, op *operation) {
 		return
 	}
 	if err != nil {
-		s.finish(op, failure(id, http.StatusBadGateway, "upstream_error"))
+		code := "upstream_error"
+		if known, ok := err.(providerError); ok {
+			code = string(known)
+		}
+		s.finish(op, failure(id, http.StatusBadGateway, code))
+		return
+	}
+	if op.input.Source == "deepseek" {
+		s.finish(op, modelResult(op.input, raw))
 		return
 	}
 	dishes, issues := candidates(op.input, raw)

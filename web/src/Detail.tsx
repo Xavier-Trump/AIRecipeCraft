@@ -1,3 +1,4 @@
+import { FindAlternative } from './FindAlternative'
 import { useRef } from 'react'
 import { Button } from './ui/button'
 import { Icon } from './Icon'
@@ -8,11 +9,16 @@ import { download } from './download'
 import { recipeText } from './recipeText'
 import { calculate } from './meal'
 
-export function Detail({ recipe, selected, plan, update, back, locked, raw, pick }: {
+export function Detail({ recipe, selected, plan, update, back, locked, raw, pick, demo, saveAlternative }: {
+  demo: boolean; saveAlternative?: (alternative: NonNullable<Recipe['alternative']>) => void
   locked?: boolean; raw?: string[]; pick: () => void
   recipe: Recipe; selected: Dish[]; plan: Plan; update: (changes: Partial<Plan>) => void; back: () => void
 }) {
   const swap = useRef<HTMLElement>(null)
+  function showSwap() {
+    swap.current?.focus({ preventScroll: true })
+    swap.current?.scrollIntoView({ block: 'center' })
+  }
   const { id } = recipe
   const dish = prepare(recipe, plan.swapped.includes(id))
   const picked = selected.some(item => item.variant === dish.variant)
@@ -49,10 +55,9 @@ export function Detail({ recipe, selected, plan, update, back, locked, raw, pick
         {raw && raw.length > 0 && <details className="muted mt-4"><summary>旧版食材原文</summary>{raw.join('、')}</details>}
         <div className="between mt-5 mb-2">
           <h2>所需食材</h2>
-          {alternative && original && <Button variant="ghost" size="sm" onClick={() => {
-            swap.current?.focus({ preventScroll: true })
-            swap.current?.scrollIntoView({ block: 'center' })
-          }}><Icon name="swap" size={15} />{dish.swapped ? '已采纳替代' : '查看替代方案'}</Button>}
+          {import.meta.env.DEV && !alternative && saveAlternative && <FindAlternative recipe={recipe} plan={plan}
+            accept={alt => { saveAlternative(alt); requestAnimationFrame(showSwap) }} />}
+          {alternative && original && <Button variant="ghost" size="sm" onClick={showSwap}><Icon name="swap" size={15} />{dish.swapped ? '已采纳替代' : '查看替代方案'}</Button>}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {!dish.needs.length && <p className="muted col-span-2">旧版记录缺少食材，请核对原记录。</p>}
@@ -78,7 +83,7 @@ export function Detail({ recipe, selected, plan, update, back, locked, raw, pick
       <h2><Icon name="steps" size={21} />烹饪步骤</h2>
       {!dish.steps.length && <p className="muted">旧版记录缺少烹饪步骤。</p>}
       <ol>{dish.steps.map((step, index) => <li key={index}><b>{index + 1}</b>{step}</li>)}</ol>
-      <Notes key={dish.variant} name={dish.name} review={plan.reviews[dish.variant]}
+      <Notes key={dish.variant} demo={demo} name={dish.name} review={plan.reviews[dish.variant]}
         onSave={review => update({ reviews: { ...plan.reviews, [dish.variant]: review } })} />
       {alternative && original && forecast && <section className="swap" ref={swap} tabIndex={-1}>
         <div className="between">

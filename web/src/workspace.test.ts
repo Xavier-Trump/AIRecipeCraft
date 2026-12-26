@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextSession } from './generation.ts'
+import { batchKey, nextSession } from './generation.ts'
 import { readLegacy } from './legacy.ts'
 import { assess, forVariant, menus, restorePreview } from './plan.ts'
-import { backup, emptyWorkspace, historyRow, mergeLegacy, readBackup } from './workspace.ts'
+import { backup, emptyWorkspace, historyRow, mergeLegacy, previousBatch, readBackup } from './workspace.ts'
 
 const quick = menus[0]
 const batch = { key: 'two', recipes: quick.recipes, time: '12:00', reused: false }
@@ -50,4 +50,25 @@ test('V1 merge is repeatable and damaged references fail before applying a backu
   file.work.history[0].ids = ['missing']
   assert.throws(() => readBackup(file))
   assert.equal(work.history[0].ids[0], work.personal.entries[0].recipe.id)
+})
+
+test('a restored AI history hit keeps version IDs and never crosses into the free demo', () => {
+  const work = emptyWorkspace()
+  const plan = work.preview.plans.quick
+  const key = batchKey(plan, 2, 'deepseek')
+  assert.notEqual(key, batchKey(plan, 2))
+  const first = nextSession(quick, undefined, plan, { ...batch, source: 'deepseek', key })
+  work.history = [historyRow(first)]
+  const recipes = batch.recipes.map(item => ({ ...item, servings: 3 }))
+  const recent = nextSession(quick, first, plan, { ...batch, recipes, source: 'deepseek', key: 'other' })
+  work.sessions[recent.menu.id] = recent
+  const restored = readBackup(JSON.parse(backup(work)))
+  assert.equal(previousBatch(restored, quick, 'fixture', key), undefined)
+  const hit = previousBatch(restored, quick, 'deepseek', key)
+  assert.ok(hit?.reused)
+  const reused = nextSession(quick, recent, plan, hit)
+  assert.deepEqual(reused.menu.recipes.slice(0, 3), first.menu.recipes)
+  assert.equal(reused.menu.recipes.length, 6)
+  restored.history = []
+  assert.equal(previousBatch(restored, quick, 'deepseek', key), undefined)
 })

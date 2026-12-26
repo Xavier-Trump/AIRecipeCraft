@@ -8,9 +8,9 @@ import { MealPage, MealSummary } from './MealPage'
 import { reconcile, type Impact } from './shopping'
 import { forVariant, mealDetails, menus, quantity, storageKey, toggle, type Menu, type Plan, type Recipe } from './plan'
 import { Button } from './ui/button'
-import { nextSession, type Batch } from './generation'
+import { nextSession, sessionId, type Batch } from './generation'
 import { RecipeBook, bookPages } from './RecipeBook'
-import { backup, emptyWorkspace, historyRow, loadWorkspace, localKey, personalMenu, type Workspace } from './workspace'
+import { backup, emptyWorkspace, historyLabel, historyRow, loadWorkspace, localKey, personalMenu, previousBatch, type Workspace } from './workspace'
 import { download } from './download'
 import type { Gap } from './meal'
 import type { Combination } from './inventory'
@@ -34,15 +34,15 @@ function Header({ page, count }: { page: string; count: number }) {
     </nav>
     <div className="badges">
       <button type="button" aria-haspopup="dialog" onClick={() => about.current?.showModal()}>
-        {import.meta.env.DEV ? '本地体验 · 固定菜谱' : '静态预览 · 预置菜谱'} <Icon name="info" size={14} />
+        {import.meta.env.DEV ? '本地体验 · AI 可选' : '静态预览 · 预置菜谱'} <Icon name="info" size={14} />
       </button>
       <a href={original} target="_blank" rel="noreferrer" aria-label="查看 2026 年 3 月原版">原版 <Icon name="link" size={13} /></a>
     </div>
     <dialog className="editor" ref={about} aria-labelledby="about-title">
       <h2 id="about-title">AIRecipeCraft V2 {import.meta.env.DEV ? '本地体验' : '静态预览'}</h2>
       <p className="mt-3">两组菜单共 6 道预置菜谱。你可以调整冰箱库存、试用食材替代，再导出整餐购物清单。</p>
-      {import.meta.env.DEV && <p className="mt-3">本地生成从 9 道演示菜中匹配，换一批可能得到相同结果。完整批次会标记为本地演示，可在「我的食谱」中查看或备份。</p>}
-      <p className="muted my-4">营养数据仅供演示。预览记录保存在当前浏览器，所有计算在本机完成。</p>
+      {import.meta.env.DEV && <p className="mt-3">本地演示免费匹配 9 道菜。选择 DeepSeek 后，生成时将食材、人数和筛选条件发送给模型，另找替代还会发送当前配方。完整批次可在「我的食谱」中查看或备份。</p>}
+      <p className="muted my-4">营养数据仅供演示。记录保存在当前浏览器。</p>
       <div className="between flex-wrap">
         <a className="link" href={original} target="_blank" rel="noreferrer">查看 2026 年 3 月原版 ↗</a>
         <Button variant="secondary" onClick={() => about.current?.close()}>知道了</Button>
@@ -149,6 +149,7 @@ function App() {
   const matches = (item: Recipe) => item.id === target || (locked && item.alternative?.id === target)
   const menu = groups.find(group => group.recipes.some(matches)) ?? groups.find(group => group.id === preview.active)!
   const session = sessions[menu.id]
+  const ai = menu.source === 'deepseek'
   const isPersonal = menu.id === 'personal'
   const planFor = (group: string) => group === 'personal' ? personal.plan : sessions[group]?.plan ?? preview.plans[group]
   const plan = planFor(menu.id)
@@ -196,10 +197,13 @@ function App() {
     if (change.stock || change.selected || change.swapped) checkShopping(plan, gaps, next, menu, apply)
     else apply()
   }
-  const sample = menus.find(item => item.id === menu.id.replace(/^local-/, ''))
-  const localId = 'local-' + sample?.id
+  const sample = menus.find(item => item.id === menu.id.replace(/^(local|ai)-/, ''))
+  function resumeGroup(id: string) {
+    if (sessions[id] && id !== menu.id) return () => switchMenu(id)
+  }
   function showBatch(batch: Batch) {
     if (!sample) return
+    const localId = sessionId(sample, batch.source)
     const previous = sessions[localId]
     const next = nextSession(sample, previous, plan, batch)
     const apply = () => {
@@ -209,13 +213,30 @@ function App() {
     if (previous) checkShopping(previous.plan, mealDetails(previous.menu, previous.plan).gaps, next.plan, next.menu, apply)
     else apply()
   }
+  function saveAlternative(alternative: NonNullable<Recipe['alternative']>) {
+    if (!recipe) return
+    setWork(current => {
+      const saved = current.sessions[menu.id]
+      const index = saved?.menu.recipes.findIndex(item => item.id === recipe.id)
+      if (!saved || index < 0 || saved.menu.recipes[index].alternative) return current
+      const recipes = saved.menu.recipes.with(index, { ...saved.menu.recipes[index], alternative })
+      const batch = { ...saved.batch }
+      const raw = batch.recipes[index]
+      if (raw) batch.recipes = batch.recipes.with(index, { ...raw, alternative: { ...alternative, id: raw.id + '-alt' } })
+      const updated = { ...saved, menu: { ...saved.menu, recipes }, batch }
+      return { ...current, sessions: { ...current.sessions, [menu.id]: updated } }
+    })
+  }
   function openResetDialog() {
     setPrompt({
       title: '重置两组示例？', action: '确认重置',
-      message: '两组示例将恢复初始库存和筛选条件，并清除示例的选菜、替代、购物清单、常用组合、收藏、做过的菜、评价和演示历史。已导入的旧版数据会保留。',
+      message: '两组示例将恢复初始库存和筛选条件，并清除示例的选菜、替代、购物清单、常用组合、收藏、做过的菜、评价和演示历史。'
+        + (import.meta.env.DEV ? 'DeepSeek 记录和旧版数据会保留。' : ''),
       accept: () => {
         setResetVersion(value => value + 1)
-        setWork({ ...emptyWorkspace(), personal, history: work.history.filter(row => row.group === 'personal') })
+        setWork({ ...emptyWorkspace(), personal, aiCombinations: work.aiCombinations,
+          sessions: Object.fromEntries(Object.entries(sessions).filter(([, item]) => item.batch.source === 'deepseek')),
+          history: work.history.filter(row => !row.group.startsWith('local-')) })
       },
     })
   }
@@ -244,7 +265,8 @@ function App() {
         : '旧版菜谱没有标注人份，请核对食材用量后再加入本餐。' })
   }
   function saveCombinations(combinations: Combination[]) {
-    if (isPersonal) setWork({ ...work, personal: { ...personal, combinations } })
+    if (ai) setWork({ ...work, aiCombinations: combinations })
+    else if (isPersonal) setWork({ ...work, personal: { ...personal, combinations } })
     else setWork({ ...work, preview: { ...preview, combinations } })
   }
   function restore(next: Workspace, description: string) {
@@ -254,11 +276,10 @@ function App() {
       setNotice('导入完成，可在食谱库中查看。')
     } })
   }
-  function clearHistory(legacy: boolean) {
-    const label = legacy ? '旧版记录' : '本地演示'
+  function clearHistory(label: string) {
     setPrompt({ title: '清空生成历史？', action: '确认清空',
       message: '将移除「' + label + '」的生成批次和当时的输入。收藏、做过的菜、评价及本餐草稿会保留。',
-      accept: () => setWork({ ...work, history: work.history.filter(row => (row.group === 'personal') !== legacy) }) })
+      accept: () => setWork({ ...work, history: work.history.filter(row => historyLabel(row.group) !== label) }) })
   }
 
   return <div className="shell" onClick={follow}>
@@ -271,7 +292,8 @@ function App() {
         : <Button size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>重试保存</Button>}
     </div>}
     {notice && <p role="status" className="text-pine mb-3 text-center">{notice}</p>}
-    {recipe ? <Detail recipe={recipe} selected={dishes} plan={detailPlan} update={update} back={back}
+    {recipe ? <Detail key={recipe.id} recipe={recipe} demo={!ai && !isPersonal}
+        saveAlternative={import.meta.env.DEV && ai && !locked ? saveAlternative : undefined} selected={dishes} plan={detailPlan} update={update} back={back}
         raw={personal.entries.find(entry => entry.recipe.id === recipe.id)?.raw} locked={locked}
         pick={() => pickDetail(recipe)} />
       : page === 'meal' ? <MealPage dishes={dishes} gaps={gaps} remove={pick}
@@ -279,14 +301,15 @@ function App() {
       : inBook ? <RecipeBook page={page} work={work} groups={groups} planFor={planFor} favorite={favorite}
         clear={clearHistory} restore={restore} /> : <main className={page === 'ideas' ? 'kitchen show-ideas' : 'kitchen'}>
         <Pantry menu={menu} plan={plan} candidates={relevant} update={update} personal={hasPersonal}
-          combinations={isPersonal ? personal.combinations : preview.combinations} saveCombinations={saveCombinations}
+          combinations={ai ? work.aiCombinations : isPersonal ? personal.combinations : preview.combinations} saveCombinations={saveCombinations}
           switchMenu={switchMenu} reset={openResetDialog} />
         <div className="results">
           <Recommendations key={menu.id + page + resetVersion} menu={menu} plan={plan}
             candidates={current}
             generation={import.meta.env.DEV && sample ? {
-              plan, batch: session?.batch, previous: sessions[localId]?.batch, apply: showBatch,
-              resume: !session && sessions[localId] ? () => switchMenu(localId) : undefined,
+              plan, batch: session?.batch, apply: showBatch,
+              previous: (source, key) => previousBatch(work, sample, source, key),
+              resume: { fixture: resumeGroup(sessionId(sample)), deepseek: resumeGroup(sessionId(sample, 'deepseek')) },
             } : undefined}
             update={update} favorite={favorite} pick={id => pickDetail(menu.recipes.find(item => item.id === id)!)} />
           <MealSummary dishes={dishes} gaps={gaps} remove={pick} menu={menu}

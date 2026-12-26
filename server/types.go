@@ -8,6 +8,9 @@ import (
 )
 
 type request struct {
+	Source    string       `json:"source,omitempty"`
+	Recipe    *recipe      `json:"recipe,omitempty"`
+	From      string       `json:"from,omitempty"`
 	RequestID string       `json:"requestId"`
 	Servings  int          `json:"servings"`
 	Stock     []ingredient `json:"stock"`
@@ -100,6 +103,23 @@ func (i ingredient) valid(stock bool) bool {
 func (r *request) validate() string {
 	if strings.TrimSpace(r.RequestID) == "" || len(r.RequestID) > 128 {
 		return "requestId"
+	}
+	if r.Source != "" && r.Source != "fixture" && r.Source != "deepseek" {
+		return "source"
+	}
+	if r.Recipe != nil || r.From != "" {
+		d := r.Recipe
+		if r.Source != "deepseek" || d == nil || d.Alternative != nil || d.Servings != r.Servings ||
+			!nonempty(d.ID, d.Name, r.From, d.Alias, d.Flavor) || d.Time <= 0 || !nonempty(d.Steps...) ||
+			!slices.Contains(cuisines, d.Cuisine) || !slices.Contains(levels, d.Level) ||
+			!slices.ContainsFunc(d.Needs, func(i ingredient) bool { return i.Name == r.From && i.main() }) {
+			return "recipe"
+		}
+		for _, row := range d.Needs {
+			if !row.valid(false) {
+				return "recipe.needs"
+			}
+		}
 	}
 	if r.Servings < 1 {
 		return "servings"

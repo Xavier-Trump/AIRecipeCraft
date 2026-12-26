@@ -127,16 +127,31 @@ nav em { color: white; display: grid; place-items: center; width: 1.1875rem; hei
 
 /* Recommendations */
 .recommendations h1 { font-size: clamp(1.625rem, 2.4vw, 2.125rem); margin: 4px 0 3px }
-.generation { max-width: 100% }
+.generation { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: 100% }
 .generation-actions, .generation-status, .servings { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap }
+.generation-source { position: relative; display: inline-flex; align-items: center; flex: none; min-width: 0 }
+.generation-source select {
+  appearance: none; -webkit-appearance: none; min-height: 2.5rem; max-width: 100%;
+  padding: 0 2rem 0 0.75rem; border: 1px solid var(--color-line); border-radius: 2rem;
+  background: white; box-shadow: 0 1px 2px #51371408; color: #30483c;
+  font: inherit; font-size: 0.8125rem; font-weight: 650; line-height: 1; cursor: pointer;
+}
+.generation-source select:hover { border-color: #9fbca7; background: #f7faf4 }
+.generation-source svg { position: absolute; right: 0.625rem; color: #607968; pointer-events: none }
 .servings { min-height: 2.5rem; padding-inline: 0.75rem; border: 1px solid var(--color-line); border-radius: 2rem; background: white; gap: 0.25rem; font-size: 0.875rem }
 .servings input { width: 2.75rem; text-align: center; font-weight: 600 }
-.generation-status { color: #a04021; font-size: 0.8125rem; max-width: 22rem }
+.generation-note { display: flex; align-items: flex-start; justify-content: flex-end; gap: 0.25rem; max-width: 24rem; margin-top: 0.375rem; color: #657268; font-size: 0.75rem; line-height: 1.45; text-align: right; overflow-wrap: anywhere }
+.generation-note svg { margin-top: 0.125rem; color: #6f8773 }
+.generation-status { color: #a04021; font-size: 0.8125rem; max-width: 22rem; text-align: right }
 .generation-status:not(:empty) { margin-top: 0.375rem }
+.generation-status.generation-pending { color: #4b6655 }
 @media (max-width: 767px) {
   .recommendations > .between > div { width: 100% }
+  .generation { align-items: flex-start }
   .generation-actions, .generation-status { justify-content: flex-start; gap: 0.375rem }
   .generation-actions button { padding-inline: 0.625rem; font-size: 0.8125rem }
+  .generation-note, .generation-status { justify-content: flex-start; max-width: 100%; text-align: left }
+  .generation-source select { padding-inline: 0.625rem 1.75rem }
   .servings { padding-inline: 0.5rem }
 }
 .filters { display: flex; align-items: center; gap: 0.5rem; margin: 1.25rem 0 }

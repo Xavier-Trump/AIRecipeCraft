@@ -60,13 +60,13 @@ export function Pantry({ menu, plan, candidates, update, switchMenu, reset, pers
         <Button variant="ghost" size="sm" onClick={reset}><Icon name="reset" size={15} />重置示例</Button>
       </div>
       <div className="scenario">
-        {menus.map(source => <button key={source.id} aria-pressed={source.id === menu.id || 'local-' + source.id === menu.id}
+        {menus.map(source => <button key={source.id} aria-pressed={source.id === menu.id.replace(/^(local|ai)-/, '')}
           onClick={() => switchMenu(source.id)}>
           <Icon name={source.id === 'quick' ? 'flash' : 'leaf'} size={16} />{source.label}
         </button>)}
       </div>
       {personal && <button className="link mb-3 mr-4" aria-pressed={menu.id === 'personal'} onClick={() => switchMenu('personal')}>旧版食谱</button>}
-      {menu.source === 'fixture' && <button className="link mb-3" onClick={() => switchMenu(menu.id.replace(/^local-/, ''))}>← 返回示例菜单</button>}
+      {(menu.source === 'fixture' || menu.source === 'deepseek') && <button className="link mb-3" onClick={() => switchMenu(menu.id.replace(/^(local|ai)-/, ''))}>← 返回示例菜单</button>}
       <div className="ingredients-grid">
         {items.map((item, index) => <button key={item.name + ':' + index} className="stock-tile" data-pending={uncertain.has(item.name)} onClick={() => edit(item)}>
           <Icon name="edit" size={13} />
@@ -212,6 +212,7 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
   const conditions = [plan.cuisine, plan.flavor, plan.level, plan.limit ? plan.limit + ' 分钟内' : ''].filter(Boolean)
   const activeLimit = (value: number) => value ? plan.limit === value : conditions.length === 0
   const batch = generation?.batch
+  const source = batch?.source === 'deepseek' ? 'DeepSeek' : '本地生成'
   const [expanded, setExpanded] = useState('')
   const filterKey = JSON.stringify([batch?.key, ...conditions])
   const showAll = !!batch && expanded === filterKey
@@ -221,7 +222,7 @@ export function Recommendations({ menu, plan, candidates, update, favorite, pick
     <div className="between flex-wrap">
       <div>
         <div className="between"><h1>今天吃什么？</h1><a className="md:hidden link" href="#home">换食材</a></div>
-        <p className="muted">{batch ? (batch.reused ? '复用本批' : '本地生成') + ' · ' + batch.time : menu.label}
+        <p className="muted">{batch ? [source, batch.reused && '复用本批', batch.time].filter(Boolean).join(' · ') : menu.label}
           {menu.id !== 'personal' && ' · ' + (batch?.recipes[0].servings ?? 2) + ' 人份'} · {shown.length} 道推荐</p>
       </div>
       {import.meta.env.DEV && generation && <Generate {...generation} />}

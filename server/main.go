@@ -82,7 +82,15 @@ func (s *service) handler() http.Handler {
 			writeJSON(w, failure(input.RequestID, http.StatusBadRequest, "invalid_request", field))
 			return
 		}
-		result := s.submit(r.Context(), input)
+		target := s
+		if input.Source == "deepseek" {
+			target = s.model
+		}
+		if target == nil {
+			writeJSON(w, failure(input.RequestID, http.StatusServiceUnavailable, "not_configured"))
+			return
+		}
+		result := target.submit(r.Context(), input)
 		if r.Context().Err() == nil {
 			writeJSON(w, result)
 		}
@@ -115,10 +123,16 @@ func main() {
 		log.Fatal("source must be fixture or off")
 	}
 	api := newService(generate, config)
+	if generate != nil {
+		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		api.model = newService(deepSeek(os.Getenv("DEEPSEEK_API_KEY"), client), limits{
+			PerMinute: min(config.PerMinute, 12), PerDay: min(config.PerDay, 30), Timeout: 60 * time.Second,
+		})
+	}
 	server := http.Server{
 		Addr: fmt.Sprintf("127.0.0.1:%d", *port), Handler: api.handler(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: config.Timeout + 15*time.Second, IdleTimeout: 60 * time.Second,
+		WriteTimeout: max(config.Timeout, 60*time.Second) + 15*time.Second, IdleTimeout: 60 * time.Second,
 	}
 	log.Printf("%s · POST http://%s%s", *source, server.Addr, endpoint)
 	log.Fatal(server.ListenAndServe())

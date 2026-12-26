@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 import { download } from './download'
 import { assess, forVariant, type Menu, type Plan } from './plan'
 import { legacyKeys, readLegacy } from './legacy'
-import { backup, mergeLegacy, readBackup, type Workspace } from './workspace'
+import { backup, historyLabel, mergeLegacy, readBackup, type Workspace } from './workspace'
 
 export const bookPages = ['heart', 'cooked', 'history', 'data']
 const labels = ['我的收藏', '做过的菜', '生成历史', '数据管理']
@@ -16,7 +16,7 @@ type Props = {
   groups: Menu[]
   planFor: (group: string) => Plan
   favorite: (variant: string, group: string) => void
-  clear: (personal: boolean) => void
+  clear: (source: string) => void
   restore: (next: Workspace, description: string) => void
 }
 
@@ -35,7 +35,7 @@ function DataManager({ work, restore }: Pick<Props, 'work' | 'restore'>) {
       const count = (key: 'favorites' | 'selected' | 'cooked') => plans.reduce((n, plan) => n + plan[key].length, 0)
       restore(next, 'V2 备份包含 ' + next.history.length + ' 批历史、' + count('favorites') + ' 份收藏、'
         + count('cooked') + ' 份做过的菜、' + count('selected') + ' 道已选菜和 '
-        + (preview.combinations.length + personal.combinations.length) + ' 个组合。恢复会替换当前 V2 数据，建议先下载本地备份。')
+        + (preview.combinations.length + personal.combinations.length + next.aiCombinations.length) + ' 个组合。恢复会替换当前 V2 数据，建议先下载本地备份。')
       return
     }
     const parsed = readLegacy(value)
@@ -110,11 +110,10 @@ export function RecipeBook({ page, groups, work, planFor, favorite, clear, resto
   }
   const cooked = page === 'cooked'
   const list = groups.flatMap(group => cards(group, planFor(group.id)[cooked ? 'cooked' : 'favorites']))
-  const [legacy, setLegacy] = useState(false)
-  const hasLegacy = work.history.some(row => row.group === 'personal')
-  const hasDemo = work.history.some(row => row.group !== 'personal')
-  const separated = hasDemo && hasLegacy
-  const history = work.history.filter(row => !separated || (row.group === 'personal') === legacy)
+  const [source, setSource] = useState('DeepSeek')
+  const sources = ['DeepSeek', '本地演示', '旧版记录'].filter(label => work.history.some(row => historyLabel(row.group) === label))
+  const active = sources.includes(source) ? source : sources[0]
+  const history = work.history.filter(row => historyLabel(row.group) === active)
   return <main className="saved">
     <h1>我的食谱</h1>
     <div className="book-tabs">
@@ -123,16 +122,16 @@ export function RecipeBook({ page, groups, work, planFor, favorite, clear, resto
     </div>
     {import.meta.env.DEV && page === 'data' ? <DataManager work={work} restore={restore} />
       : import.meta.env.DEV && page === 'history' ? <>
-        {separated && <div className="flex gap-2 mb-3">
-          <Button size="sm" variant={legacy ? 'outline' : 'secondary'} aria-pressed={!legacy} onClick={() => setLegacy(false)}>本地演示</Button>
-          <Button size="sm" variant={legacy ? 'secondary' : 'outline'} aria-pressed={legacy} onClick={() => setLegacy(true)}>旧版记录</Button>
+        {sources.length > 1 && <div className="flex flex-wrap gap-2 mb-3">
+          {sources.map(label => <Button key={label} size="sm" variant={active === label ? 'secondary' : 'outline'}
+            aria-pressed={active === label} onClick={() => setSource(label)}>{label}</Button>)}
         </div>}
         {history.length ? <div className="between mb-3">
           <span className="muted">共 {history.length} 批 · 按生成时间查看原配方</span>
-          <Button variant="ghost" size="sm" onClick={() => clear(history[0].group === 'personal')}>清空历史</Button>
+          <Button variant="ghost" size="sm" onClick={() => clear(active)}>清空历史</Button>
         </div> : <div className="empty panel"><h2>还没有生成历史</h2><a href="#ideas" className="link">去生成菜谱 →</a></div>}
         {history.map(row => <section key={row.id} className="history-group">
-          <h2>{row.group === 'personal' ? '旧版记录' : '本地演示'} · {row.time || '时间未知'}</h2>
+          <h2>{active} · {row.time || '时间未知'}</h2>
           <p className="muted mb-3 mt-1">{row.input}</p>
           <div className="recipes">{cards(groups.find(group => group.id === row.group)!, row.ids)}</div>
         </section>)}

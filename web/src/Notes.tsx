@@ -31,10 +31,12 @@ const RATING_VALUES = [1, 2, 3, 4, 5];
 
 export function Notes({
   name,
+  demo,
   review,
   onSave,
 }: {
   name: string;
+  demo: boolean;
   review?: Review;
   onSave: (review: Review) => void;
 }) {
@@ -50,7 +52,7 @@ export function Notes({
   const savedNote = review?.note || '';
   const hasReview = Boolean(review);
   const canSubmit = score > 0 || note.trim().length > 0;
-  const info = Object.hasOwn(nutritionExamples, name) ? nutritionExamples[name] : undefined;
+  const info = demo && Object.hasOwn(nutritionExamples, name) ? nutritionExamples[name] : undefined;
 
   useEffect(() => {
     const dialog = dialogRef.current;
