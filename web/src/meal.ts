@@ -93,6 +93,14 @@ function convert(ingredient: Ingredient, targetFactor: number): number {
   return clean((ingredient.amount as number) * unitInfo(ingredient.unit).factor / targetFactor);
 }
 
+export function combinedAmount(stock: Ingredient, added: Ingredient): number | null {
+  if (stock.name !== added.name || stock.amount === null || added.amount === null) return null;
+  const rows = [stock, added];
+  if (!hasCompatibleStates(rows) || !compatibleUnits(rows)) return null;
+  const total = clean(stock.amount + convert(added, unitInfo(stock.unit).factor));
+  return Number.isFinite(total) ? total : null;
+}
+
 function groupByName(items: readonly Ingredient[]) {
   const groups = new Map<string, Ingredient[]>();
   for (const item of items) {

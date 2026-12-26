@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && node --test src/*.test.ts && vite build",
+    "build": "tsc --noEmit && node --test src/*.test.ts && vite build && node check-preview.mjs",
     "test": "node --test src/*.test.ts",
     "preview": "vite preview"
   },

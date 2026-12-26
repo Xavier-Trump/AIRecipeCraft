@@ -15,6 +15,7 @@ const tabs = [
 ] as const
 
 function Header({ page, count }: { page: string; count: number }) {
+  const about = useRef<HTMLDialogElement>(null)
   return <header className="site-header">
     <a href="#home" className="brand"><i />AIRecipeCraft</a>
     <nav aria-label="主要导航">
@@ -25,9 +26,20 @@ function Header({ page, count }: { page: string; count: number }) {
       </a>)}
     </nav>
     <div className="badges">
-      <span>静态预览 · 预置菜谱</span>
+      <button type="button" aria-haspopup="dialog" onClick={() => about.current?.showModal()}>
+        静态预览 · 预置菜谱 <Icon name="info" size={14} />
+      </button>
       <a href={original} target="_blank" rel="noreferrer" aria-label="查看 2026 年 3 月原版">原版 <Icon name="link" size={13} /></a>
     </div>
+    <dialog className="editor" ref={about} aria-labelledby="about-title">
+      <h2 id="about-title">AIRecipeCraft V2 静态预览</h2>
+      <p className="mt-3">两组菜单共 6 道预置菜谱。你可以调整冰箱库存、试用食材替代，再导出整餐购物清单。</p>
+      <p className="muted my-4">营养数据仅供演示。预览记录保存在当前浏览器，所有计算在本机完成。</p>
+      <div className="between flex-wrap">
+        <a className="link" href={original} target="_blank" rel="noreferrer">查看 2026 年 3 月原版 ↗</a>
+        <Button variant="secondary" onClick={() => about.current?.close()}>知道了</Button>
+      </div>
+    </dialog>
   </header>
 }
 
@@ -55,7 +67,12 @@ function usePage() {
     event.preventDefault()
     navigate(link.hash.slice(1))
   }
-  return { page, follow, back: () => history.state?.from ? history.back() : navigate('ideas') }
+  function back() {
+    if (history.state?.from) return history.back()
+    history.replaceState(null, '', '#ideas')
+    setPage('ideas')
+  }
+  return { page, follow, back }
 }
 
 type Confirmation = {

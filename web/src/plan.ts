@@ -73,7 +73,25 @@ export function summary(gaps: Gap[]) {
 export const units = ['个', '根', '瓣', 'g', 'kg', 'mL', 'L']
 export const storageKey = 'aiRecipeCraft.v2.sample.1'
 
-// Restore only known recipes and editable fields. Sample data owns the identities and staples.
+export function ingredientName(value: string) {
+  const name = value.trim()
+  return name === '西红柿' ? '番茄' : name
+}
+
+export function restoreStock(menu: Menu, saved: Ingredient[]): Ingredient[] {
+  // Start from the sample so old or incomplete records still include its staples.
+  const items = new Map<string, Ingredient>(menu.stock.map(item => [item.name, item]))
+  for (const row of saved) {
+    if (typeof row?.name !== 'string' || !units.includes(row.unit)) continue
+    const name = ingredientName(row.name)
+    if (!name || name.length > 30 || items.get(name)?.staple) continue
+    const { amount, unit } = row
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) continue
+    items.set(name, { name, amount, unit })
+  }
+  return [...items.values()]
+}
+
 function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
   const plan = freshPlan(menu)
   if (!saved) return plan
@@ -93,16 +111,7 @@ function restorePlan(menu: Menu, saved?: Partial<Plan>): Plan {
   }
   if (saved.limit === 10 || saved.limit === 15) plan.limit = saved.limit
   if (saved.order === 'time' || saved.order === 'lack') plan.order = saved.order
-  const savedStock = saved.stock
-  if (Array.isArray(savedStock)) {
-    plan.stock = plan.stock.map(item => {
-      const stored = savedStock.find(row => row?.name === item.name)
-      if (item.staple || !stored || !units.includes(stored.unit)) return item
-      const { amount, unit } = stored
-      if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return item
-      return { ...item, amount, unit }
-    })
-  }
+  if (Array.isArray(saved.stock)) plan.stock = restoreStock(menu, saved.stock)
   if (plan.selected.length && saved.shopping) {
     plan.shopping = restoreShopping(saved.shopping, mealDetails(menu, plan).gaps)
   }

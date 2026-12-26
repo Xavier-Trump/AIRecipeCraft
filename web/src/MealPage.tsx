@@ -48,12 +48,16 @@ function PurchaseEditor({ row, save, close }: {
   row: ShoppingRow; save: (row: ShoppingRow) => void; close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const amountField = useRef<HTMLInputElement>(null)
   const { gap } = row
   const [amount, setAmount] = useState(row.amount === null ? '' : String(row.amount))
   const [note, setNote] = useState(row.note)
   const pending = gap.status === 'confirm'
   const whole = ['个', '根', '瓣'].includes(gap.unit)
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    dialog.current?.showModal()
+    amountField.current?.focus()
+  }, [])
   function submit(value: number | null) {
     save({ gap, amount: value, checked: !!value && row.checked, note: note.trim() })
     dialog.current?.close()
@@ -71,7 +75,7 @@ function PurchaseEditor({ row, save, close }: {
           {pending ? '恢复待核对' : '恢复 ' + quantity(gap)}
         </Button>
       </div>
-      <input autoFocus id="purchase-amount" type="number" required={!pending} inputMode={whole ? 'numeric' : 'decimal'}
+      <input ref={amountField} id="purchase-amount" type="number" required={!pending} inputMode={whole ? 'numeric' : 'decimal'}
         value={amount} onChange={event => setAmount(event.target.value)} min={whole ? 1 : 0} step={whole ? 1 : 'any'}
         placeholder="留空则保留在待核对区" />
       {pending && <Button variant="ghost" size="sm" onClick={() => submit(0)}>
@@ -94,6 +98,13 @@ type ShoppingProps = {
 
 function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'remove'> & ShoppingProps) {
   const [editing, setEditing] = useState<ShoppingRow>()
+  const editTrigger = useRef<HTMLButtonElement>(null)
+  const regenerate = useRef<HTMLButtonElement>(null)
+  const wasCleared = useRef(shopping.cleared)
+  useEffect(() => {
+    if (shopping.cleared && !wasCleared.current) regenerate.current?.focus()
+    wasCleared.current = shopping.cleared
+  }, [shopping.cleared])
   const all = shoppingRows(gaps, shopping)
   const rows = all.filter(row => row.amount !== 0)
   const enough = all.filter(row => row.amount === 0)
@@ -107,7 +118,7 @@ function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'rem
     </div>
     {shopping.cleared ? <div className="empty">
       <p>购物清单已清空，仍保留 {dishes.length} 道菜。</p>
-      <Button variant="secondary" onClick={() => save({ cleared: false, edits: {} })}>重新生成清单</Button>
+      <Button ref={regenerate} variant="secondary" onClick={() => save({ cleared: false, edits: {} })}>重新生成清单</Button>
     </div> : <>
       <div role="status" className="shopping-progress">
         {purchases.length > 0 && <span>已买 {bought} / {purchases.length} 项</span>}
@@ -128,6 +139,7 @@ function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'rem
               {note && <p className="text-sm text-pine mt-1">{note}</p>}
             </div>
             <Button variant="ghost" size="sm" className="purchase-edit" onClick={() => setEditing(row)}
+              ref={editing?.gap.name === gap.name ? editTrigger : undefined}
               aria-label={'编辑' + gap.name + '采购量和备注'}>
               {amount === null ? '核对用量' : quantity({ amount, unit: gap.unit })}<Icon name="edit" size={15} />
             </Button>
@@ -136,13 +148,18 @@ function Purchases({ dishes, gaps, shopping, save, clear }: Omit<MealProps, 'rem
       </section>)}
       {enough.map(row => <div className="between hint" key={row.gap.name}>
         <span>{row.gap.name}已确认够用</span>
-        <Button variant="ghost" size="sm" onClick={() => update({ ...row, amount: null })}>撤销确认</Button>
+        <Button variant="ghost" size="sm" ref={editing?.gap.name === row.gap.name ? editTrigger : undefined}
+          onClick={() => update({ ...row, amount: null })}>撤销确认</Button>
       </div>)}
       <Button size="lg" className="w-full mt-5 mb-1" onClick={() => exportList(dishes, rows)}>
         <Icon name="download" />导出购物清单
       </Button>
     </>}
-    {editing && <PurchaseEditor row={editing} save={update} close={() => setEditing(undefined)} />}
+    {editing && <PurchaseEditor row={editing} save={update} close={() => {
+      // A confirmed quantity can move this row out of the pending group.
+      editTrigger.current?.focus()
+      setEditing(undefined)
+    }} />}
   </section>
 }
 

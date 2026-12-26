@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import menus from './menus.json' with { type: 'json' };
 import { calculate, type Ingredient } from './meal.ts';
-import { assess, freshPlan, prepare, summary } from './plan.ts';
+import { assess, freshPlan, prepare, restoreStock, summary } from './plan.ts';
 
 const recipes = menus.flatMap((menu) => menu.recipes);
 const validUnits = new Set(['个', 'g', '根', 'mL', '瓣']);
@@ -107,6 +107,22 @@ test('tomato unit mismatch names the ingredient until the inventory is corrected
   assert.deepEqual(pending[0].stock, [inventory]);
   plan.stock = menu.stock;
   assert.equal(summary(assess(tomato, plan).gaps), '食材齐全');
+});
+
+test('restoring inventory keeps custom rows, folds aliases and protects sample staples', () => {
+  const menu = menus[0];
+  const custom = { name: '牛油果', amount: null, unit: '个' };
+  const saved = restoreStock(menu, [
+    { name: ' 西红柿 ', amount: 3, unit: '个' },
+    { name: '盐', amount: 0, unit: 'g' },
+    { ...custom, staple: true },
+    { name: '鸡蛋', amount: -1, unit: '个' },
+    { name: '坏数据', amount: 1, unit: '?' },
+    { name: ' ', amount: 1, unit: 'g' },
+  ]);
+  const expected = menu.stock.map(row => row.name === '番茄' ? { ...row, amount: 3 } : row);
+  assert.deepEqual(saved, [...expected, custom]);
+  assert.deepEqual(restoreStock(menu, saved), saved);
 });
 
 test('every sample recipe image exists', () => {

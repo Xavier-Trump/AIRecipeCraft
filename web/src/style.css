@@ -2,7 +2,7 @@
 
 @theme {
   --color-pine: #316d51;
-  --color-chili: #db482b;
+  --color-chili: #ce4026;
   --color-line: #ebe5d7;
 }
 
@@ -52,11 +52,20 @@ nav em { color: white; display: grid; place-items: center; width: 1.1875rem; hei
 .hero { aspect-ratio: 16/9; position: relative; background: url(./images/phone.webp) center/cover }
 .hero h1 { position: absolute; top: 36%; width: 100%; text-align: center; font-size: clamp(1.4375rem, 2.1vw, 1.875rem); letter-spacing: .6px; color: #543b24; font-weight: 900 }
 .hero h1::after { content: ''; display: block; width: 35%; height: 5px; margin: 3px auto; background: #ffcc69; border-radius: 50%; transform: rotate(-2deg) }
-.pantry-body { padding: 1rem 1.1875rem 1.3125rem }
+.pantry-body { padding: 1rem 1.1875rem 1.3125rem; container-type: inline-size }
+@container (max-width: 19rem) {
+  .pantry-body > .between { gap: 2px }
+  .pantry-body > .between button { padding-inline: 4px }
+  .pantry-body > .between h2 { font-size: 1.0625rem }
+}
 .scenario { display: flex; background: #f0eee4; border-radius: 0.9375rem; margin: 0.875rem 0 1rem; padding: 4px }
 .scenario button { display: flex; flex: 1; gap: 5px; align-items: center; justify-content: center; min-height: 2.5rem; border-radius: 0.6875rem; font-size: 0.8125rem; font-weight: 600; color: #686b58 }
 .scenario button[aria-pressed=true] { background: white; box-shadow: 0 2px 0.375rem #5443110e; color: var(--color-pine) }
-.ingredients-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5625rem }
+.ingredients-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5625rem }
+.stock-tile, .editor h2, .unmatched { overflow-wrap: anywhere }
+.unmatched { display: block }
+.unmatched .link { font-size: inherit; text-decoration: underline; text-underline-offset: 3px }
+.unmatched + .hint { margin-top: 0.5rem }
 .stock-tile { background: white; border: 1px solid var(--color-line); border-radius: 1.125rem; position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; padding: 0.5625rem 2px; font-size: 0.875rem; font-weight: 600; box-shadow: 0 4px 0.9375rem #64422209 }
 .stock-tile svg { position: absolute; right: 0.5rem; top: 0.5625rem; color: #738b74 }
 .stock-tile span { font-size: 1.75rem; line-height: 1.4 }
@@ -124,7 +133,7 @@ nav em { color: white; display: grid; place-items: center; width: 1.1875rem; hei
 .method { padding: 1.75rem; background: white; color: #354659 }
 .method h2 { color: #283c31; font-size: 1.3125rem }
 .method li { margin-top: 0.875rem; display: flex; gap: 0.75rem; line-height: 1.8 }
-.method li b { flex: none; background: #ec8303; font-size: 0.875rem; text-align: center; width: 1.6875rem; height: 1.6875rem; border-radius: 50%; color: white }
+.method li b { flex: none; background: #b95708; font-size: 0.875rem; text-align: center; width: 1.6875rem; height: 1.6875rem; border-radius: 50%; color: white }
 .swap { margin-top: 1.25rem; padding: 1.125rem; background: #f5f5f4; border-radius: 1rem; font-size: 0.875rem; scroll-margin: 1.25rem }
 .swap dt { margin: 0.75rem 0 3px; font-weight: 650 }
 .swap dt svg { color: #439752 }
@@ -236,6 +245,7 @@ nav em { color: white; display: grid; place-items: center; width: 1.1875rem; hei
 }
 @media (max-width: 370px) {
   .brand i { display: none }
+  .badges button { gap: 3px }
   .brand { font-size: 14px }
   .results, .saved, .pantry-body { padding-inline: 10px }
   .description .meta { font-size: 11px }

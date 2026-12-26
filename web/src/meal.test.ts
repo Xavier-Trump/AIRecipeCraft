@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculate, type Ingredient } from './meal.ts';
+import { calculate, combinedAmount, type Ingredient } from './meal.ts';
 
 const item = (
   name: string,
@@ -8,6 +8,16 @@ const item = (
   unit: string,
   extra: Pick<Ingredient, 'state' | 'staple'> = {},
 ): Ingredient => ({ name, amount, unit, ...extra });
+
+test('stock additions keep the original unit and only combine compatible quantities', () => {
+  const greens = item('青菜', 150, 'g');
+  assert.equal(combinedAmount(greens, item('青菜', 0.1, 'kg')), 250);
+  assert.equal(combinedAmount(item('生抽', 0.1, 'L'), item('生抽', 200, 'mL')), 0.3);
+  assert.equal(combinedAmount(greens, item('青菜', null, 'g')), null);
+  assert.equal(combinedAmount(greens, item('青菜', 1, '个')), null);
+  assert.equal(combinedAmount(greens, item('青菜', 50, 'g', { state: '熟' })), null);
+  assert.equal(combinedAmount(greens, item('白菜', 50, 'g')), null);
+});
 
 test('returns a specific shortage and treats absent stock as zero', () => {
   assert.deepEqual(
